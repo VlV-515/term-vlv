@@ -3,11 +3,11 @@ import { FolderPlus, Ungroup } from '@lucide/svelte';
 import { api } from './api';
 import { duration } from './format';
 import { language, t } from './i18n.svelte';
-import { combine, emptyLibrary, fill, holes, readLibrary, setGroup, withoutGroup, type Favorite, type Kind, type Library } from './library';
+import { combine, emptyLibrary, fill, holes, readLibrary, renameServer, setGroup, withoutGroup, type Favorite, type Kind, type Library } from './library';
 import { clamp, defaults, FONT, readSettings, record, type Settings } from './settings';
 import { terminals, type Options } from './terminals';
-import type { Document, Host, Status, TerminalEvent } from './types';
-import { ui, type MenuItem } from './ui.svelte';
+import type { Document, Host, Server, Status, TerminalEvent } from './types';
+import { errorText, ui, type MenuItem } from './ui.svelte';
 import * as work from './workspace';
 import type { Direction, Group, Session, Sizes, Tab } from './workspace';
 
@@ -39,7 +39,7 @@ class App {
   /** Of the panes the person has not seen since something happened. */
   notices = $state.raw<Record<string, Notice>>({});
   flash = $state.raw<{ pane: string; kind: Notice['kind'] } | null>(null);
-  servers = $state.raw<Host[]>([]);
+  servers = $state.raw<Server[]>([]);
 
   section = $state<Section | null>(null);
   popup = $state<Popup | null>(null);
@@ -425,6 +425,57 @@ class App {
   connect(server: string, folder?: string | null, options: { group?: string; name?: string; stay?: boolean } = {}): Tab {
     this.popup = null;
     return this.newTab(null, { ...options, run: work.connectCommand(server, folder) });
+  }
+  /** Makes a server, or changes one that was made here. */
+  async editServer(before: string | null = null) {
+    const old = this.servers.find((x) => x.name === before);
+    const groups = this.library.groups.servers;
+    let values: Record<string, string> = {
+      name: '', address: '', user: '', port: '', key: '', group: '',
+      ...(old && { name: old.name, address: old.address, user: old.user, port: old.port, key: old.key, group: this.library.serverGroup[old.name] ?? '' }),
+    };
+    // After a mistake, it asks again with what was written.
+    for (let problem = ''; ; ) {
+      const answer = await ui.ask({
+        title: t(old ? 'editServer' : 'newServer'),
+        text: t('serverText'),
+        problem,
+        fields: [
+          { name: 'name', label: t('name'), half: true, value: values.name, hint: t('serverNameHint') },
+          { name: 'address', label: t('address'), half: true, value: values.address, hint: t('addressHint') },
+          { name: 'user', label: t('user'), half: true, value: values.user },
+          { name: 'port', label: t('port'), half: true, value: values.port, hint: t('portHint') },
+          { name: 'key', label: t('key'), value: values.key, hint: t('keyHint') },
+          ...(groups.length ? [{ name: 'group', label: t('group'), value: values.group, options: [{ value: '', label: t('noGroup') }, ...groups.map(({ id, name }) => ({ value: id, label: name }))] }] : []),
+        ],
+        action: t('save'),
+      });
+      if (!answer) return;
+      for (const [name, value] of Object.entries(answer)) values[name] = value.trim();
+      try {
+        const { name, address, user, port, key } = values;
+        await api.saveServer(before, { name, address, user, port, key, own: true });
+        break;
+      } catch (error) {
+        problem = errorText(error);
+      }
+    }
+    const library = before ? renameServer(this.library, before, values.name) : this.library;
+    this.changeLibrary(setGroup(library, 'servers', values.name, values.group || null));
+    if (values.group) this.changeListGroup('servers', values.group, { open: true });
+    await this.loadServers();
+    ui.toast(t('saved'));
+  }
+  async removeServer(name: string) {
+    const production = this.library.production.includes(name);
+    if (!(await ui.ask({ title: t('deleteServer', { name }), text: t('deleteServerText'), production, action: t('remove'), danger: true }))) return;
+    try {
+      await api.removeServer(name);
+    } catch (error) {
+      return void ui.fail(error);
+    }
+    this.changeLibrary(renameServer(this.library, name, null));
+    await this.loadServers();
   }
   toggleProduction(name: string) {
     const { production } = this.library;

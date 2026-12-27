@@ -28,6 +28,12 @@ export function setGroup(library: Library, kind: Kind, id: string, group: string
   const { [id]: _, ...rest } = library.serverGroup;
   return { ...library, serverGroup: group ? { ...rest, [id]: group } : rest };
 }
+/** A server has another name: its group and its mark go with it. Without a name, it is gone. */
+export function renameServer(library: Library, before: string, name: string | null): Library {
+  const { [before]: group, ...rest } = library.serverGroup;
+  const production = library.production.flatMap((x) => (x === before ? (name ? [name] : []) : [x]));
+  return { ...library, production, serverGroup: name && group ? { ...rest, [name]: group } : rest };
+}
 /** What was inside stays, without a group. */
 export function withoutGroup(library: Library, kind: Kind, group: string): Library {
   const groups = { ...library.groups, [kind]: library.groups[kind].filter((x) => x.id !== group) };

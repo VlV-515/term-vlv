@@ -3,7 +3,7 @@ import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import type { AppError, Document, Host, HistoryEntry, HistoryQuery, Listing, Outcome, Place, Preview, Progress, TerminalEvent } from './types';
+import type { AppError, Document, HistoryEntry, HistoryQuery, Listing, Outcome, Place, Preview, Progress, Server, TerminalEvent } from './types';
 
 export interface Api {
   /** `null` the first time. */
@@ -35,7 +35,11 @@ export interface Api {
   clearHistory(): Promise<void>;
   /** Returns how many commands were new. */
   importHistory(): Promise<number>;
-  servers(): Promise<Host[]>;
+  servers(): Promise<Server[]>;
+  /** Adds one, or changes the one called `before`. */
+  saveServer(before: string | null, server: Server): Promise<void>;
+  /** Only those made in the app. */
+  removeServer(name: string): Promise<void>;
 
   /** Folder where the place starts. */
   filesHome(place: Omit<Place, 'folder'>): Promise<string>;
@@ -92,6 +96,8 @@ const native: Api = {
   clearHistory: () => invoke('history_clear'),
   importHistory: () => invoke('history_import'),
   servers: () => invoke('servers'),
+  saveServer: (before, server) => invoke('server_save', { before, server }),
+  removeServer: (name) => invoke('server_remove', { name }),
 
   filesHome: (place) => invoke('files_home', { at: { ...place, folder: '' } }),
   listFiles: (at) => invoke('files_list', { at }),

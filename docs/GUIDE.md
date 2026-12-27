@@ -42,11 +42,15 @@ What you type inside a server is not saved: only that server knows it.
 
 ## Servers
 
-They come from `~/.ssh/config`. Mark the important ones as **Production**: their terminal turns red, and running a favorite or a command of the history there needs a confirmation.
+They come from `~/.ssh/config`. **New server** adds one with its name, address, user, port and private key, and `ssh name` then works in any terminal. Those can be edited and deleted from their menu. The ones you wrote yourself are only changed in your file.
+
+The new ones are saved in `~/.ssh/term-vlv.conf`. The first time, the app adds one `Include` line at the start of `~/.ssh/config`, and leaves a copy of how it was in `config.before-term-vlv`.
+
+Mark the important ones as **Production**: their terminal turns red, and running a favorite or a command of the history there needs a confirmation.
 
 What you type yourself never asks.
 
-Servers have groups too, separate from those of favorites. **Open all in a tab group**, in the menu of a group, connects to every server in it. Each one asks for its password when you visit its tab, not all at once. Groups never change `~/.ssh/config`.
+Servers have groups too, separate from those of favorites. **Open all in a tab group**, in the menu of a group, connects to every server in it. Each one asks for its password when you visit its tab, not all at once. Groups do not change the configuration of SSH.
 
 ## Files
 
@@ -69,6 +73,6 @@ Servers have groups too, separate from those of favorites. **Open all in a tab g
 
 ## Backup
 
-**Settings > Backup** saves favorites, groups, production marks and settings in one JSON file. It has no history, passwords or keys. Its commands and paths are readable, so do not keep secrets in them.
+**Settings > Backup** saves favorites, groups, production marks and settings in one JSON file. It has no servers, history, passwords or keys. Its commands and paths are readable, so do not keep secrets in them.
 
 Importing asks whether to **combine**, which adds what you do not have and keeps your settings, or to **replace** everything.

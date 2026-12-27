@@ -169,6 +169,17 @@ pub async fn servers() -> Result<Vec<Server>> {
     blocking(|| Ok(servers::list(&home()))).await
 }
 
+/// Adds a server to the person's configuration, or changes the one called `before`.
+#[tauri::command]
+pub async fn server_save(before: Option<String>, server: Server) -> Result<()> {
+    blocking(move || servers::save(&home(), before.as_deref(), server)).await
+}
+
+#[tauri::command]
+pub async fn server_remove(name: String) -> Result<()> {
+    blocking(move || servers::remove(&home(), &name)).await
+}
+
 /// Folder or file of this Mac, or of the server where a pane has a session.
 #[derive(Deserialize)]
 pub struct Spot {

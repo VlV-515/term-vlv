@@ -1,15 +1,15 @@
 /** Sample data for `npm run dev` in a browser, and for the pictures of the docs. Nothing here
  * reaches the app. A small shell answers: `help` lists what it knows. */
 import type { Api } from './api';
-import type { FileEntry, HistoryEntry, Host, Place, Status, TerminalEvent } from './types';
+import type { FileEntry, HistoryEntry, Place, Server, Status, TerminalEvent } from './types';
 import { joinPath, parentPath } from './workspace';
 
 const HOME = '/Users/ana';
 const now = Math.floor(Date.now() / 1000);
-const HOSTS: Host[] = [
-  { name: 'web-1', user: 'deploy', address: '203.0.113.10' },
-  { name: 'staging', user: 'deploy', address: 'staging.example.com' },
-  { name: 'pi', user: 'ana', address: '192.168.1.20' },
+let HOSTS: Server[] = [
+  { name: 'web-1', user: 'deploy', address: '203.0.113.10', port: '', key: '', own: false },
+  { name: 'staging', user: 'deploy', address: 'staging.example.com', port: '', key: '', own: false },
+  { name: 'pi', user: 'ana', address: '192.168.1.20', port: '', key: '', own: true },
 ];
 
 type Node = { text?: string; folder?: Record<string, Node>; link?: string; at: number; mode: string; size?: number };
@@ -245,6 +245,13 @@ export const demo: Api = {
   clearHistory: async () => void (past = []),
   importHistory: async () => past.push({ command: 'git log --oneline', cwd: null, host: null, at: now - 9e6, code: null, ms: 0 }) && 1,
   servers: async () => HOSTS,
+  async saveServer(before, server) {
+    if (!/^[\w.-]+$/.test(server.name)) throw failure('bad_server_name');
+    if (!server.address) throw failure('bad_address');
+    if (server.name !== before && HOSTS.some((x) => x.name === server.name)) throw failure('server_exists');
+    HOSTS = before ? HOSTS.map((x) => (x.name === before ? server : x)) : [server, ...HOSTS];
+  },
+  removeServer: async (name) => void (HOSTS = HOSTS.filter((x) => x.name !== name)),
 
   filesHome: async ({ pane }) => (tree(pane), pane ? '/home/deploy' : HOME),
   async listFiles(place) {

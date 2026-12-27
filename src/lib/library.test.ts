@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { combine, emptyLibrary, fill, holes, pieces, readLibrary, setGroup, withoutGroup, type Library } from './library';
+import { combine, emptyLibrary, fill, holes, pieces, readLibrary, renameServer, setGroup, withoutGroup, type Library } from './library';
 
 const group = (id: string, name = id) => ({ id, name, color: 'blue' as const, open: true });
 const sample = (): Library => ({
@@ -16,6 +16,12 @@ test('favorites and servers change group, and deleting one keeps its content', (
   expect(setGroup(sample(), 'servers', 'web', null).serverGroup).toEqual({});
   const left = withoutGroup(withoutGroup(sample(), 'favorites', 'A'), 'servers', 'S');
   expect(left).toEqual({ ...sample(), groups: { favorites: [], servers: [] }, serverGroup: {}, favorites: [{ id: 'f', name: 'n', command: 'c', group: null }] });
+});
+
+test('a server takes its group and its mark to its new name', () => {
+  expect(renameServer(sample(), 'web', 'shop')).toEqual({ ...sample(), serverGroup: { shop: 'S' }, production: ['shop'] });
+  expect(renameServer(sample(), 'web', null)).toEqual({ ...sample(), serverGroup: {}, production: [] });
+  expect(renameServer(sample(), 'pi', 'other')).toEqual(sample());
 });
 
 test('favorites have parts that change', () => {

@@ -39,7 +39,7 @@ No account, no telemetry and no cloud. It is your shell, with everything you nee
 
 - **Tabs that call you.** A tab glows green when its command ends, red if it failed, and amber when it waits for an answer.
 - **The files of your servers, one click away.** Browse, copy, move, rename, preview and drag between your Mac and the server, over the session you already have.
-- **Servers in order.** The ones in your `~/.ssh/config`, grouped as you like. Open a whole group at once, each server in its tab.
+- **Servers in order.** The ones in your `~/.ssh/config` and the ones you add, grouped as you like. Open a whole group at once, each server in its tab.
 - **Commands you do not have to remember.** Favorites in groups, with parts that change, such as `tail -f {{file}}`, and a history that also knows where each command ran.
 - **Everything with `⌘K`.** Tabs, favorites, servers, history and actions in one search.
 - **Careful by default.** It asks before pasting several lines, before closing something that is running, and before running a saved command in a server you marked as production.

@@ -239,6 +239,24 @@
       await until('the server', () => app.host?.name === 'box');
       await until('its shell', () => screen().includes('sh-3.2$'));
     });
+    await check('a server is made, corrected, changed and deleted', async () => {
+      const group = app.library.groups.servers[0].id;
+      const fields = { name: 'my server', address: '127.0.0.1', user: 'ana', port: '2200', key: '', group };
+      void app.editServer();
+      await answer(fields);
+      const again = await until('the correction', () => ui.question?.problem && ui.question);
+      equal(again.fields[0].value, 'my server');
+      again.answer({ ...fields, name: 'mine' });
+      const mine = await until('the server', () => app.servers.find((x) => x.name === 'mine'));
+      equal([mine.own, mine.port, app.servers.length, app.library.serverGroup.mine], [true, '2200', 2, group]);
+      void app.editServer('mine');
+      await answer({ ...fields, name: 'mine-2', port: '' });
+      const changed = await until('the change', () => app.servers.find((x) => x.name === 'mine-2'));
+      equal([changed.port, app.library.serverGroup['mine-2'], 'mine' in app.library.serverGroup], ['', group, false]);
+      void app.removeServer('mine-2');
+      await answer();
+      await until('only the other', () => app.servers.length === 1 && !app.library.serverGroup['mine-2']);
+    });
     await check('files of the server, with every operation', async () => {
       app.run('files');
       const side = await until('the files', () => files.side?.server && !files.side.loading && files.side.folder && files.side);

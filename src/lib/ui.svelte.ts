@@ -4,6 +4,8 @@ import { asError } from './api';
 import { messages, t, type Key } from './i18n.svelte';
 
 export interface Field {
+  /** Shares its line with the next one. */
+  half?: boolean;
   name: string;
   label: string;
   value?: string;
@@ -17,6 +19,8 @@ export interface Question {
   text?: string;
   /** Shown as is, with the letter of the terminal. */
   code?: string;
+  /** What was wrong with the answer before. */
+  problem?: string;
   /** Shows the production mark. */
   production?: boolean;
   fields?: Field[];

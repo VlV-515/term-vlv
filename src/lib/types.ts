@@ -6,6 +6,15 @@ export interface Host {
   /** What to pass to `ssh` to go back; a server of the list only needs its name. */
   target?: string;
 }
+/** A server of the configuration of the person. */
+export interface Server extends Host {
+  /** Empty when it is the usual one. */
+  port: string;
+  /** Path of a private key, or empty. */
+  key: string;
+  /** Made in the app, which can change it. */
+  own: boolean;
+}
 /** What runs in a pane. `cwd` is always the folder of the local shell. */
 export interface Status {
   id: string;

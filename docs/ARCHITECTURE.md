@@ -18,7 +18,7 @@ ssh ── socket ── connection.rs ── files.rs ── files.svelte.ts �
 | `connection.rs` | Sockets of `ssh`, and the file channel over them |
 | `files.rs` | The same operations for this Mac and a server, and the transfers |
 | `history.rs` | Commands that ran, without secrets, and the import from zsh |
-| `servers.rs` | Names in `~/.ssh/config` |
+| `servers.rs` | Servers of `~/.ssh/config`, and those made in the app |
 | `store.rs` | `settings`, `session` and `library`, written atomically |
 | `commands.rs` | What the interface can call. Thin |
 | `menu.rs` | Native menu, in both languages |
@@ -43,6 +43,7 @@ ssh ── socket ── connection.rs ── files.rs ── files.svelte.ts �
 - **The integration does not touch the files of the person.** The app starts zsh with its own `ZDOTDIR`, which restores the real one and then adds its hooks.
 - **Its marks have a secret for each session.** A file shown with `cat` cannot pretend that a command ended.
 - **SSH is the one of macOS.** A function adds the options to share the connection. Agents, `ProxyJump` and hardware keys work because nothing replaces them. See [SSH.md](SSH.md).
+- **Servers made in the app have their own file**, `~/.ssh/term-vlv.conf`. The configuration of the person only gets one `Include` line, and any terminal can use them.
 - **The window sets the pace.** Rust stops reading a shell when more than 1 MB is waiting to be drawn, so endless output cannot fill the memory.
 - **One thread writes to each shell**, so what is typed arrives in order.
 - **Every file operation says which server it is for.** If the pane is in another one, nothing happens.

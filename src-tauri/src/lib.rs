@@ -68,6 +68,8 @@ pub fn run() {
             commands::history_clear,
             commands::history_import,
             commands::servers,
+            commands::server_save,
+            commands::server_remove,
             commands::files_home,
             commands::files_list,
             commands::files_existing,
