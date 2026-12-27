@@ -32,7 +32,7 @@ test('favorites have parts that change', () => {
 test('a damaged library gives what can be used', () => {
   for (const saved of [null, 'x', {}, { bookmarks: 'x' }]) expect(readLibrary(saved)).toEqual(emptyLibrary());
   const library = readLibrary({
-    bookmarks: [{ id: 'a', name: 'A', items: [{ id: 'a', name: 'same id', server: 'web' }, { name: 'nowhere' }, 7] }],
+    bookmarks: [{ id: 'a', name: 'A', items: [{ id: 'a', name: 'same id', server: 'web' }, { name: 'nowhere' }, { name: 'presses keys', server: 'web', folder: '/a\x03rm' }, 7] }],
     favorites: [{ name: 'x' }, { name: 'ok', command: 'ls' }],
     production: ['web', 'web', 3],
   });

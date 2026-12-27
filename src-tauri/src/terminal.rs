@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::{Duration, Instant};
 
@@ -27,6 +28,15 @@ pub struct Host {
     pub name: String,
     pub user: String,
     pub address: String,
+    /// What to pass to `ssh` to open it again, with the same user and port.
+    pub target: String,
+}
+
+impl Host {
+    /// The interface makes the same text, to say which server it means.
+    pub fn key(&self) -> String {
+        format!("{} {}@{}", self.name, self.user, self.address)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -93,9 +103,13 @@ struct Flow {
 }
 
 impl Flow {
-    fn sent(&self, bytes: usize) {
+    /// Counted before it is sent: the window can confirm it at once.
+    fn sending(&self, bytes: usize) {
+        self.state.lock().unwrap().0 += bytes;
+    }
+
+    fn wait(&self) {
         let mut state = self.state.lock().unwrap();
-        state.0 += bytes;
         while state.0 > MAX_PENDING && !state.1 {
             state = self.changed.wait(state).unwrap();
         }
@@ -117,6 +131,20 @@ struct Running {
     command: String,
     hidden: bool,
     since: Instant,
+    /// Server where it had a session.
+    host: Option<String>,
+}
+
+impl Running {
+    fn new(command: String, hidden: bool) -> Self {
+        Self { command, hidden, since: Instant::now(), host: None }
+    }
+
+    /// Continues something that was stopped with Control-Z.
+    fn resumes(&self) -> bool {
+        let command = self.command.trim_start();
+        command.starts_with('%') || command.split_whitespace().next() == Some("fg")
+    }
 }
 
 /// What is known about a pane.
@@ -129,15 +157,20 @@ struct Live {
     first: Option<String>,
     cwd: PathBuf,
     host: Option<Host>,
-    finding_host: bool,
+    /// Number of the connection of `host`.
+    connection: Option<u32>,
+    /// Connections up to this one are of commands that ended or were stopped.
+    parked: u32,
     waiting: bool,
     last_output: Instant,
     told: Option<Status>,
 }
 
 struct Session {
-    master: Box<dyn MasterPty + Send>,
-    writer: Arc<Mutex<Box<dyn Write + Send>>>,
+    master: Mutex<Box<dyn MasterPty + Send>>,
+    /// One thread writes, so everything arrives in the order it was typed, and a program that
+    /// does not read cannot stop the app.
+    input: Sender<String>,
     shell: i32,
     flow: Arc<Flow>,
     live: Arc<Mutex<Live>>,
@@ -147,11 +180,11 @@ struct Session {
 impl Session {
     /// Process group of the command in the foreground, if it is not the shell.
     fn foreground(&self) -> Option<i32> {
-        self.master.process_group_leader().filter(|group| *group > 0 && *group != self.shell)
+        self.master.lock().unwrap().process_group_leader().filter(|group| *group > 0 && *group != self.shell)
     }
 }
 
-type Sessions = Mutex<HashMap<String, Session>>;
+type Sessions = Mutex<HashMap<String, Arc<Session>>>;
 
 #[derive(Clone)]
 pub struct Terminals {
@@ -186,8 +219,7 @@ impl Terminals {
 
     pub fn open(&self, open: Open, output: impl Fn(Vec<u8>) + Send + 'static) -> Result<()> {
         let id = open.id.to_string();
-        let mut sessions = self.sessions.lock().unwrap();
-        if sessions.contains_key(&id) {
+        if self.sessions.lock().unwrap().contains_key(&id) {
             return Err(AppError::new("terminal", "already open"));
         }
         let token = uuid::Uuid::new_v4().simple().to_string();
@@ -218,31 +250,49 @@ impl Terminals {
         let mut child = pair.slave.spawn_command(command).map_err(failed)?;
         drop(pair.slave);
         let mut reader = pair.master.try_clone_reader().map_err(failed)?;
-        let writer = Arc::new(Mutex::new(pair.master.take_writer().map_err(failed)?));
+        let mut writer = pair.master.take_writer().map_err(failed)?;
+        let (input, typed) = channel::<String>();
         let flow = Arc::new(Flow::default());
         let shell = child.process_id().unwrap_or(0) as i32;
         let live = Arc::new(Mutex::new(Live {
             scanner: Scanner::new(&token),
             integrated: false,
             running: None,
-            first: open.run,
+            // A name from a backup or a server must not press keys.
+            first: open.run.map(|run| run.replace(char::is_control, "")),
             cwd: open.cwd.to_path_buf(),
             host: None,
-            finding_host: false,
+            connection: None,
+            parked: 0,
             waiting: false,
             last_output: Instant::now(),
             told: None,
         }));
         let session = Session {
-            master: pair.master,
-            writer: writer.clone(),
+            master: Mutex::new(pair.master),
+            input: input.clone(),
             shell,
             flow: flow.clone(),
             live: live.clone(),
             sockets: sockets.clone(),
         };
-        sessions.insert(id.clone(), session);
-        drop(sessions);
+        self.sessions.lock().unwrap().insert(id.clone(), Arc::new(session));
+
+        let (pane, answered, told) = (id.clone(), live.clone(), self.tell.clone());
+        std::thread::spawn(move || {
+            for text in typed {
+                {
+                    let mut live = answered.lock().unwrap();
+                    live.last_output = Instant::now();
+                    if std::mem::take(&mut live.waiting) {
+                        update(&pane, &mut live, &*told);
+                    }
+                }
+                if writer.write_all(text.as_bytes()).is_err() {
+                    return;
+                }
+            }
+        });
 
         let (sessions, tell) = (self.sessions.clone(), self.tell.clone());
         std::thread::spawn(move || {
@@ -251,9 +301,10 @@ impl Terminals {
                 if count == 0 {
                     break;
                 }
+                flow.sending(count);
                 output(buffer[..count].to_vec());
-                heard(&id, &live, &writer, &sockets, &buffer[..count], &*tell);
-                flow.sent(count);
+                heard(&id, &live, &input, &sockets, &buffer[..count], &*tell);
+                flow.wait();
             }
             let _ = child.wait();
             // The same id may already belong to a newer shell.
@@ -268,25 +319,16 @@ impl Terminals {
         Ok(())
     }
 
-    pub fn write(&self, id: &str, data: &str) -> Result<()> {
-        // Written outside the map lock: a busy program can block the pipe.
-        let found = self.sessions.lock().unwrap().get(id).map(|s| (s.writer.clone(), s.live.clone()));
-        if let Some((writer, live)) = found {
-            {
-                let mut live = live.lock().unwrap();
-                live.last_output = Instant::now();
-                if std::mem::take(&mut live.waiting) {
-                    update(id, &mut live, &*self.tell);
-                }
-            }
-            writer.lock().unwrap().write_all(data.as_bytes())?;
+    pub fn write(&self, id: &str, data: String) {
+        if let Some(session) = self.sessions.lock().unwrap().get(id) {
+            // It fails only when the shell already ended.
+            let _ = session.input.send(data);
         }
-        Ok(())
     }
 
     pub fn resize(&self, id: &str, cols: u16, rows: u16) -> Result<()> {
         match self.sessions.lock().unwrap().get(id) {
-            Some(session) => session.master.resize(size(cols, rows)).map_err(failed),
+            Some(session) => session.master.lock().unwrap().resize(size(cols, rows)).map_err(failed),
             None => Ok(()),
         }
     }
@@ -309,7 +351,7 @@ impl Terminals {
 
     /// Ends the shells and everything started from them.
     pub fn close(&self, ids: &[String]) {
-        let closing: Vec<Session> = {
+        let closing: Vec<Arc<Session>> = {
             let mut sessions = self.sessions.lock().unwrap();
             ids.iter().filter_map(|id| sessions.remove(id)).collect()
         };
@@ -360,6 +402,7 @@ fn update(id: &str, live: &mut Live, tell: &Tell) {
 
 fn finish(id: &str, live: &mut Live, code: Option<i32>, tell: &Tell) {
     let Some(running) = live.running.take() else { return };
+    (live.host, live.connection) = (None, None);
     live.waiting = false;
     tell(Event::Finished {
         id: id.into(),
@@ -367,13 +410,13 @@ fn finish(id: &str, live: &mut Live, code: Option<i32>, tell: &Tell) {
         code,
         ms: running.since.elapsed().as_millis() as u64,
         cwd: live.cwd.clone(),
-        host: live.host.take().map(|h| h.name),
+        host: running.host,
         hidden: running.hidden,
     });
 }
 
 /// Reads one piece of output of a pane.
-fn heard(id: &str, live: &Mutex<Live>, writer: &Mutex<Box<dyn Write + Send>>, sockets: &Path, bytes: &[u8], tell: &Tell) {
+fn heard(id: &str, live: &Mutex<Live>, input: &Sender<String>, sockets: &Path, bytes: &[u8], tell: &Tell) {
     let mut live = live.lock().unwrap();
     live.last_output = Instant::now();
     live.waiting = false;
@@ -391,13 +434,19 @@ fn heard(id: &str, live: &Mutex<Live>, writer: &Mutex<Box<dyn Write + Send>>, so
                     // The new shell has no integration.
                     live.integrated = false;
                 } else {
-                    live.running = Some(Running { command, hidden, since: Instant::now() });
+                    live.running = Some(Running::new(command, hidden));
                 }
+            }
+            Signal::Left { connection } => {
+                if live.connection == Some(connection) {
+                    (live.host, live.connection) = (None, None);
+                }
+                connection::close_soon(sockets, connection);
             }
             Signal::End { code, cwd } => {
                 finish(id, &mut live, Some(code), tell);
                 live.cwd = cwd.into();
-                connection::close_soon(sockets);
+                live.parked = connection::latest(sockets).unwrap_or(live.parked);
             }
             Signal::Bell | Signal::Notice(_) if live.running.is_none() => {}
             Signal::Bell => tell(Event::Notice { id: id.into(), text: String::new() }),
@@ -409,7 +458,7 @@ fn heard(id: &str, live: &Mutex<Live>, writer: &Mutex<Box<dyn Write + Send>>, so
     }
     drop(live);
     if let Some(first) = first {
-        let _ = writer.lock().unwrap().write_all(format!("{first}\r").as_bytes());
+        let _ = input.send(format!("{first}\r"));
     }
 }
 
@@ -419,8 +468,9 @@ fn watch(sessions: Weak<Sessions>, tell: Arc<Tell>) {
     loop {
         std::thread::sleep(WATCH_EVERY);
         let Some(sessions) = sessions.upgrade() else { return };
-        let sessions = sessions.lock().unwrap();
-        for (id, session) in sessions.iter() {
+        // The list is copied: a slow disk must not stop the rest of the app.
+        let open: Vec<_> = sessions.lock().unwrap().iter().map(|(id, s)| (id.clone(), s.clone())).collect();
+        for (id, session) in &open {
             let mut live = session.live.lock().unwrap();
             let foreground = session.foreground();
             if !live.integrated {
@@ -430,7 +480,7 @@ fn watch(sessions: Weak<Sessions>, tell: Arc<Tell>) {
                 match (foreground, live.running.is_some()) {
                     (Some(group), false) => {
                         let command = process::name(group).unwrap_or_default();
-                        live.running = Some(Running { command, hidden: true, since: Instant::now() });
+                        live.running = Some(Running::new(command, true));
                     }
                     (None, true) => finish(id, &mut live, None, &*tell),
                     _ => {}
@@ -440,27 +490,33 @@ fn watch(sessions: Weak<Sessions>, tell: Arc<Tell>) {
                     && live.running.is_none()
                     && let Some(first) = live.first.take()
                 {
-                    let _ = session.writer.lock().unwrap().write_all(format!("{first}\r").as_bytes());
+                    let _ = session.input.send(format!("{first}\r"));
                 }
             }
             let quiet = live.last_output.elapsed() > QUIET && !live.scanner.full_screen;
             if live.running.is_some() && quiet && !live.waiting {
-                let secret = session.master.as_raw_fd().is_some_and(process::reads_secret);
+                let secret = session.master.lock().unwrap().as_raw_fd().is_some_and(process::reads_secret);
                 live.waiting = secret || asks(&live.scanner.line());
             }
-            if live.running.is_some()
-                && live.host.is_none()
-                && !live.finding_host
-                && let Some(arguments) = connection::arguments(&session.sockets)
-            {
-                live.finding_host = true;
-                let (id, live, tell) = (id.clone(), session.live.clone(), tell.clone());
+            let parked = live.parked;
+            let connection = live
+                .running
+                .as_ref()
+                .and_then(|running| connection::latest(&session.sockets).filter(|n| *n > parked || running.resumes()));
+            let changed = connection != live.connection;
+            if changed {
+                (live.host, live.connection) = (None, connection);
+            }
+            if let Some(number) = connection.filter(|_| changed) {
+                let (id, live, tell, sockets) = (id.clone(), session.live.clone(), tell.clone(), session.sockets.clone());
                 // `ssh` reads its configuration, which can run programs of the person.
                 std::thread::spawn(move || {
-                    let host = connection::describe(&arguments);
+                    let host = connection::server(&sockets, number);
                     let mut live = live.lock().unwrap();
-                    live.finding_host = false;
-                    if live.running.is_some() {
+                    if live.connection == Some(number) {
+                        if let Some(running) = &mut live.running {
+                            running.host = host.as_ref().map(|h| h.name.clone());
+                        }
                         live.host = host;
                         update(&id, &mut live, &*tell);
                     }
@@ -553,7 +609,7 @@ mod tests {
         // A program that hides what is typed, whatever its text says.
         pane.send("stty -echo; cat >/dev/null; stty echo");
         pane.wait_for("hidden question", waiting);
-        pane.terminals.write(PANE, "\u{4}").unwrap();
+        pane.terminals.write(PANE, "\u{4}".into());
         pane.wait_for("end", || pane.finished().len() == 2);
     }
 
@@ -603,13 +659,56 @@ mod tests {
         let host = pane.status().unwrap().host.unwrap();
         assert_eq!(host.name, "box");
         assert!(host.address.starts_with("127.0.0.1:"));
-        assert!(connection::socket(&pane.sockets()).is_some());
+        assert!(connection::latest(&pane.sockets()).is_some());
         pane.send("exit");
         pane.wait_for("end", || pane.finished().len() == 1);
         pane.wait_for("local", || pane.status().is_some_and(|s| s.host.is_none() && s.command.is_none()));
-        assert!(connection::socket(&pane.sockets()).is_none());
+        pane.wait_for("no connection", || connection::latest(&pane.sockets()).is_none());
         // The same server again, at once: a new login, not the connection that is closing.
         pane.connect(&server);
         assert_eq!(server.logins(), 2);
+    }
+
+    #[test]
+    fn follows_each_connection_of_a_line_and_leaves_tunnels_alone() {
+        let server = Server::start();
+        let pane = Pane::open(ZSH, "", None);
+        let config = server.path("config");
+        // Two sessions in one line: during the second one, the server is the second.
+        let ssh = |user: &str| format!("ssh -F '{}' -o 'SetEnv A={user}' box", config.display());
+        pane.send(&format!("{}; echo between; sleep 2; {}", ssh("one"), ssh("two")));
+        pane.wait_for("first question", || pane.status().is_some_and(|s| s.waiting));
+        pane.send(crate::testing::PASSPHRASE);
+        pane.wait_for("first", || pane.status().is_some_and(|s| s.host.is_some()));
+        pane.send("exit");
+        pane.wait_for("no server between them", || pane.status().is_some_and(|s| s.host.is_none() && s.command.is_some()));
+        pane.wait_for("second question", || pane.status().is_some_and(|s| s.waiting));
+        pane.send(crate::testing::PASSPHRASE);
+        pane.wait_for("second", || pane.status().is_some_and(|s| s.host.is_some()));
+        assert_eq!(connection::latest(&pane.sockets()), Some(2));
+        pane.send("exit");
+        pane.wait_for("end", || pane.finished().len() == 1);
+        assert_eq!(server.logins(), 2);
+
+        // None of these leaves something for the app to close.
+        for options in ["-fN", "-N", "-qfNL 1:a:1", "-O check"] {
+            pane.send(&format!("_term_vlv_shares {options} box; echo shares-{options}-$?"));
+            pane.wait_for("plain ssh", || pane.text().contains(&format!("shares-{options}-1")));
+        }
+        for options in ["-t -p 22", "-tp22", "-o N", "-- box rm -f"] {
+            pane.send(&format!("_term_vlv_shares {options} box rm -N; echo \"shares-{options}-$?\""));
+            pane.wait_for("shared", || pane.text().contains(&format!("shares-{options}-0")));
+        }
+    }
+
+    #[test]
+    fn what_is_typed_arrives_in_order_and_names_press_no_keys() {
+        let pane = Pane::open(ZSH, "", Some("echo safe-$((1 + 1))\u{3}echo bad-$((1 + 1))\r"));
+        pane.wait_for("one line", || pane.text().contains("safe-2echo bad-2"));
+        let long: String = (0..200).map(|n| format!("{n} ")).collect();
+        for letter in format!("print -r -- ={}=\r", long.trim()).chars() {
+            pane.terminals.write(PANE, letter.into());
+        }
+        pane.wait_for("the line", || pane.text().replace(['\r', '\n'], "").contains(&format!("={}=", long.trim())));
     }
 }

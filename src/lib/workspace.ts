@@ -1,5 +1,6 @@
 /** Tabs, groups and split panes, without anything of the screen. */
 import { clamp, record } from './settings';
+import type { Host } from './types';
 
 export const COLORS = ['blue', 'green', 'yellow', 'red', 'purple', 'orange', 'teal', 'pink', 'gray'] as const;
 export type Color = (typeof COLORS)[number];
@@ -133,10 +134,18 @@ export const joinPath = (folder: string, name: string) => `${folder.replace(/\/+
 
 /** For a shell: as is when it is plain, otherwise in single quotes. */
 export const quote = (text: string) => (/^[\w@%+:,./-]+$/.test(text) && !text.startsWith('-') ? text : `'${text.replaceAll("'", `'\\''`)}'`);
+/** Control characters would press keys in the terminal, also inside quotes. */
+export const hasControl = (text: string) => /[\x00-\x1f\x7f-\x9f]/.test(text);
 /** Command that opens a server, in a folder if there is one. */
 export function connectCommand(server: string, folder?: string | null): string {
-  return folder ? `ssh -t ${quote(server)} ${quote(`cd ${quote(folder)} && exec "$SHELL" -l`)}` : `ssh ${quote(server)}`;
+  // After `--`, a server that starts with a dash is not an option.
+  const name = server.startsWith('-') ? `-- ${quote(server)}` : quote(server);
+  return folder ? `ssh -t ${name} ${quote(`cd ${quote(folder)} && exec "$SHELL" -l`)}` : `ssh ${name}`;
 }
+/** Name of a server saved as `name`, `user@name` or `ssh://user@name:port`. */
+export const serverName = (server: string) => server.replace(/^ssh:\/\/(.*?)(:\d+)?$/, '$1').replace(/^.*@/, '');
+/** Tells servers apart, also with the same name. Rust makes the same text. */
+export const hostKey = (host: Host) => `${host.name} ${host.user}@${host.address}`;
 
 const text = (value: unknown): value is string => typeof value === 'string' && value !== '';
 

@@ -12,15 +12,16 @@
     question.answer(other ? { ...values, other: 'yes' } : values);
   }
   /** The first field, with its text selected; without fields, the way out if it is dangerous. */
-  function focus(form: HTMLFormElement) {
+  let form: HTMLFormElement;
+  function focus() {
     const field = form.querySelector<HTMLInputElement>('input, textarea, select');
     (field ?? form.querySelector<HTMLElement>(question.danger ? '.out' : '[type=submit]'))?.focus();
     if (field && 'select' in field) field.select();
   }
 </script>
 
-<Modal label={question.title} width="480px" onclose={() => question.answer(null)}>
-  <form onsubmit={(e) => { e.preventDefault(); answer(e.currentTarget); }} {@attach focus}>
+<Modal label={question.title} width="480px" onopen={focus} onclose={() => question.answer(null)}>
+  <form bind:this={form} onsubmit={(e) => { e.preventDefault(); answer(form); }}>
     <h2>{question.title}{#if question.production}<span class="production">{t('production')}</span>{/if}</h2>
     {#if question.text}<p>{question.text}</p>{/if}
     {#if question.code}<pre class="selectable">{question.code}</pre>{/if}
@@ -40,7 +41,7 @@
     <div class="row">
       <span class="grow"></span>
       <button type="button" class="out" onclick={() => question.answer(null)}>{t('cancel')}</button>
-      {#if question.other}<button type="button" class="soft" onclick={(e) => answer(e.currentTarget.form!, true)}>{question.other}</button>{/if}
+      {#if question.other}<button type="button" class="soft" onclick={() => answer(form, true)}>{question.other}</button>{/if}
       <button type="submit" class={question.danger ? 'danger' : 'primary'}>{question.action}</button>
     </div>
   </form>

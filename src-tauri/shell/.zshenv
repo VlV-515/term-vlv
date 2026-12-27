@@ -14,6 +14,7 @@ if [[ -o interactive && -n $TERM_VLV_TOKEN ]]; then
   # It is not exported: programs started from here never see it.
   typeset -g _term_vlv_token=$TERM_VLV_TOKEN
   typeset -g _term_vlv_ran=
+  typeset -gi _term_vlv_connections=0
   unset TERM_VLV_TOKEN
 
   _term_vlv_say() {
@@ -45,21 +46,51 @@ if [[ -o interactive && -n $TERM_VLV_TOKEN ]]; then
     return $code
   }
 
-  # The first connection leaves a socket in the folder of the pane, and the file manager goes
-  # through it. Only for sessions on the screen: scripts and pipes get the plain ssh.
+  # Whether a session can share its connection with the file manager. Tunnels, sessions in the
+  # background and the options that already manage a connection get the plain ssh.
+  _term_vlv_shares() {
+    emulate -L zsh
+    [[ -t 0 && -t 1 && -d $TERM_VLV_MUX ]] || return 1
+    local arg letters host skip only_names
+    for arg; do
+      if [[ -n $skip ]]; then
+        skip=
+      elif [[ $arg == -- && -z $only_names ]]; then
+        only_names=1
+      elif [[ $arg == -?* && -z $only_names ]]; then
+        letters=${arg#-}
+        while [[ -n $letters ]]; do
+          case $letters[1] in
+            [fNOSGQVMW]) return 1 ;;
+            # They have a value: the rest of the word, or the next one.
+            [BbcDEeFIiJLlmopPRw]) [[ -z ${letters[2,-1]} ]] && skip=1; break ;;
+          esac
+          letters=${letters[2,-1]}
+        done
+      elif [[ -n $host ]]; then
+        # The command for the server starts here.
+        break
+      else
+        host=$arg
+      fi
+    done
+    return 0
+  }
+
+  # Each connection leaves its own socket in the folder of the pane, and the file manager goes
+  # through it. When it ends, the app closes that one and no other.
   _term_vlv_ssh() {
-    local arg
-    if [[ ! -t 0 || ! -t 1 || ! -d $TERM_VLV_MUX ]]; then
+    if (( ZSH_SUBSHELL )) || ! _term_vlv_shares "$@"; then
       command ssh "$@"
       return
     fi
-    for arg; do
-      [[ $arg == -[OSGQVM]* ]] || continue
-      command ssh "$@"
-      return
-    done
-    builtin print -rN -- "$@" >$TERM_VLV_MUX/args
-    command ssh -o ControlMaster=auto -o "ControlPath=$TERM_VLV_MUX/%C" -o ControlPersist=60 "$@"
+    local number=$(( ++_term_vlv_connections ))
+    builtin print -rN -- "$@" >$TERM_VLV_MUX/$number.args
+    {
+      command ssh -o ControlMaster=auto -o "ControlPath=$TERM_VLV_MUX/$number" -o ControlPersist=60 "$@"
+    } always {
+      _term_vlv_say left $number ""
+    }
   }
 
   _term_vlv_init() {

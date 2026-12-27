@@ -32,7 +32,12 @@
   function dragTab(event: PointerEvent, tab: Tab) {
     drag.start(event, {
       label: app.titleOf(tab),
-      over: (id, at) => (id === tab.id ? null : { id, where: isGroup(id) || id === 'loose' ? 'inside' : at < 0.5 ? 'before' : 'after' }),
+      over: (id, at) => {
+        if (isGroup(id) || id === 'loose') return { id, where: 'inside' };
+        // Files and bookmarks can also be under the pointer.
+        const isTab = id !== tab.id && app.tabs.some((other) => other.id === id);
+        return isTab ? { id, where: at < 0.5 ? 'before' : 'after' } : null;
+      },
       drop: ({ id, where }) => {
         if (id === 'loose') app.toGroup(tab.id, null);
         else if (where === 'inside') app.toGroup(tab.id, id);

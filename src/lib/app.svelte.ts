@@ -5,7 +5,7 @@ import { language, t } from './i18n.svelte';
 import { addItem, bookmarksIn, changeItem, combine, emptyLibrary, findItem, foldersIn, holes, fill, isFolder, moveBeside, moveInto, readLibrary, withoutItem, type Bookmark, type Favorite, type Folder, type Library } from './library';
 import { clamp, defaults, FONT, readSettings, record, type Settings } from './settings';
 import { terminals, type Options } from './terminals';
-import type { Host, Status, TerminalEvent } from './types';
+import type { Document, Host, Status, TerminalEvent } from './types';
 import { ui } from './ui.svelte';
 import * as work from './workspace';
 import type { Direction, Group, Session, Sizes, Tab } from './workspace';
@@ -44,6 +44,8 @@ class App {
   popup = $state<Popup | null>(null);
   palette = $state(false);
   finding = $state(false);
+  /** Grows each time the person asks to find, also with the bar open. */
+  finds = $state(0);
   /** The file manager says how many copies are running. */
   transfers = () => 0;
   /** Opens something of this Mac in the file manager. */
@@ -67,11 +69,17 @@ class App {
   #first = new Map<string, string>();
   /** Saves go one after another, so the last one is the one that stays. */
   #saving: Promise<void> = Promise.resolve();
+  /** Files that could not be read. Saving would replace what they still have. */
+  #unread = new Set<Document>();
   #sessionTimer: ReturnType<typeof setTimeout> | undefined;
   #quitting = false;
 
   async start() {
-    const read = (name: 'settings' | 'library' | 'session') => api.load(name).catch((error) => void ui.fail(error));
+    const read = (name: Document) =>
+      api.load(name).catch((error) => {
+        this.#unread.add(name);
+        ui.fail(error);
+      });
     const [settings, library, saved, home] = await Promise.all([read('settings'), read('library'), read('session'), api.homeFolder().catch(() => '/')]);
     this.home = home;
     this.settings = readSettings(settings);
@@ -97,7 +105,8 @@ class App {
 
   // ---------- Saving ----------
 
-  #save(name: 'settings' | 'library' | 'session', value: { version: 1 }) {
+  #save(name: Document, value: { version: 1 }) {
+    if (!this.ready || this.#unread.has(name)) return;
     this.#saving = this.#saving.then(() => api.save(name, value)).catch(ui.fail);
   }
   /** Many changes in a row, such as a drag, are saved once. */
@@ -160,7 +169,7 @@ class App {
   }
   duplicate(tab: Tab) {
     const host = this.status[tab.focus]?.host;
-    this.newTab(this.folderOf(tab.focus), { group: tab.group, name: tab.name, run: host ? work.connectCommand(host.name) : undefined });
+    this.newTab(this.folderOf(tab.focus), { group: tab.group, name: tab.name, run: host ? work.connectCommand(host.target ?? host.name) : undefined });
   }
   moveTab(id: string, by: 1 | -1) {
     this.tabs = work.step(this.tabs, id, by);
@@ -301,8 +310,10 @@ class App {
   }
   /** After the screen has the terminal in its place. */
   focusTerminal = () => {
+    const { finds } = this;
     requestAnimationFrame(() => {
-      if (!this.palette && !this.section && !ui.question) terminals.focus(this.pane);
+      // Something that needs the keyboard can open in between.
+      if (!this.palette && !this.section && !this.popup && !ui.question && finds === this.finds) terminals.focus(this.pane);
     });
   };
 
@@ -453,7 +464,7 @@ class App {
       action: t('save'),
     });
     if (!answer) return;
-    const bookmark: Bookmark = { id: work.newId(), name: answer.name.trim() || place || host!.name, server: host?.name ?? null, folder };
+    const bookmark: Bookmark = { id: work.newId(), name: answer.name.trim() || place || host!.name, server: host ? (host.target ?? host.name) : null, folder };
     this.changeLibrary({ bookmarks: addItem(this.library.bookmarks, answer.folder || null, bookmark) });
     ui.toast(t('saved'));
   }
@@ -538,9 +549,11 @@ class App {
   #close() {
     if (ui.question) ui.question.answer(null);
     else if (ui.menu) ui.menu = null;
-    else if (this.palette) this.palette = false;
-    else if (this.section) this.section = null;
-    else if (this.closePreview()) return;
+    else if (this.palette || this.section) {
+      this.palette = false;
+      this.section = null;
+      this.focusTerminal();
+    } else if (this.closePreview()) return;
     else if (this.popup) this.toggle(this.popup);
     else void this.closePane();
   }
@@ -578,9 +591,15 @@ class App {
       'split-down': () => this.split('column'),
       'add-bookmark': () => this.addBookmark(),
       close: () => this.#close(),
-      find: () => (this.finding = true),
+      find: () => {
+        this.finding = true;
+        this.finds++;
+      },
       clear: () => terminals.clear(this.pane),
-      palette: () => (this.palette = !this.palette),
+      palette: () => {
+        this.palette = !this.palette;
+        if (!this.palette) this.focusTerminal();
+      },
       tabs: () => (this.panel = !this.panelShown),
       files: () => this.toggleFiles(),
       bigger: () => this.#zoom(1),

@@ -3,6 +3,8 @@ export interface Host {
   name: string;
   user: string;
   address: string;
+  /** What to pass to `ssh` to go back; a server of the list only needs its name. */
+  target?: string;
 }
 /** What runs in a pane. `cwd` is always the folder of the local shell. */
 export interface Status {
@@ -57,6 +59,8 @@ export interface Preview {
 /** Folder of this Mac, or of the server of a pane. */
 export interface Place {
   pane: string | null;
+  /** Which server, from `hostKey`. Rust does nothing if the pane is already in another. */
+  server?: string | null;
   folder: string;
 }
 export interface Progress {

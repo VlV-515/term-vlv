@@ -66,13 +66,19 @@ class UI {
   ask(question: Question): Promise<Answer> {
     this.question?.answer(null);
     this.menu = null;
+    const before = document.activeElement;
     return new Promise((resolve) => {
       this.question = {
         ...question,
         answer: (answer) => {
           this.question = null;
           resolve(answer);
-          queueMicrotask(this.refocus);
+          // After the question left the screen: back to where the person was.
+          requestAnimationFrame(() => {
+            if (this.question || (document.activeElement && document.activeElement !== document.body)) return;
+            if (before instanceof HTMLElement && before !== document.body && before.isConnected) before.focus();
+            else this.refocus();
+          });
         },
       };
     });

@@ -195,9 +195,15 @@ class Terminals {
   /** Writes a command, and runs it if asked. */
   type(id: string, command: string, run: boolean) {
     const terminal = this.#sessions.get(id)?.terminal;
-    terminal?.paste(command);
-    if (run) terminal?.input('\r');
-    terminal?.focus();
+    if (!terminal) return;
+    const text = cleanPaste(command);
+    // What was half written would become part of the command.
+    if (run) terminal.input('\x05\x15');
+    // Without this mode, each line would run by itself: then it asks first.
+    if (!run && text.includes('\n') && !terminal.modes.bracketedPasteMode) void this.paste(id, text);
+    else if (text) terminal.paste(text);
+    if (run) terminal.input('\r');
+    terminal.focus();
   }
 
   focus(id: string) {

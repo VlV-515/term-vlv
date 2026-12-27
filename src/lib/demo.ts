@@ -244,7 +244,7 @@ export const demo: Api = {
   importHistory: async () => past.push({ command: 'git log --oneline', cwd: null, host: null, at: now - 9e6, code: null, ms: 0 }) && 1,
   servers: async () => HOSTS,
 
-  filesHome: async (pane) => (tree(pane), pane ? '/home/deploy' : HOME),
+  filesHome: async ({ pane }) => (tree(pane), pane ? '/home/deploy' : HOME),
   async listFiles(place) {
     await pause(place.pane ? 120 : 10);
     const names = inside(place);
@@ -265,8 +265,8 @@ export const demo: Api = {
     delete names[from];
   },
   deleteFiles: async (place, names) => names.forEach((name) => delete inside(place)[name]),
-  async previewFile(pane, path) {
-    const node = find(tree(pane), path);
+  async previewFile(place, name) {
+    const node = inside(place)[name];
     const text = node.text ?? '\0';
     return { text: text.includes('\0') ? null : text, truncated: false, size: weight(node) };
   },

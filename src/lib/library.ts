@@ -1,6 +1,6 @@
 /** Bookmarks in folders, favorite commands and marked servers, without anything of the screen. */
 import { record } from './settings';
-import { isColor, newId, type Color } from './workspace';
+import { hasControl, isColor, newId, type Color } from './workspace';
 
 export interface Bookmark {
   id: string;
@@ -113,6 +113,8 @@ function readItems(saved: unknown, seen: Set<string>, depth = 0): Item[] {
     }
     const server = text(from.server) ? from.server : null;
     const folder = text(from.folder) ? from.folder : null;
+    // Nothing real has them, and they could press keys in the terminal.
+    if (hasControl(`${server}${folder}`)) return [];
     return server || folder ? [{ id, name: from.name, server, folder }] : [];
   });
 }

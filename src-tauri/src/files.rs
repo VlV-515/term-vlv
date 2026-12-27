@@ -92,6 +92,8 @@ fn from_sftp(error: SftpError) -> AppError {
 /// The file channel of a pane. Dropping it ends its `ssh`, not the session of the terminal.
 pub struct Remote {
     sftp: SftpSession,
+    /// Name, user and address, to notice that the pane has another server now.
+    server: String,
     process: std::sync::Mutex<tokio::process::Child>,
 }
 
@@ -147,7 +149,11 @@ fn mode_text(mode: u32) -> String {
 impl Place {
     /// Opens the file channel of a pane with a session.
     pub async fn connect(sockets: &Path) -> Result<Place> {
-        let mut process = connection::files_channel(sockets)?.spawn()?;
+        let gone = || AppError::new("disconnected", "");
+        let number = connection::latest(sockets).ok_or_else(gone)?;
+        let folder = sockets.to_path_buf();
+        let server = crate::commands::blocking(move || Ok(connection::server(&folder, number))).await?.ok_or_else(gone)?.key();
+        let mut process = connection::files_channel(sockets, number)?.spawn()?;
         let stream = tokio::io::join(process.stdout.take().unwrap(), process.stdin.take().unwrap());
         // A slow network can take long to accept what is already on its way.
         let config = Config { request_timeout_secs: 60, ..Config::default() };
@@ -157,7 +163,7 @@ impl Place {
             Ok(Err(error)) => return Err(AppError::new("no_files", error.to_string())),
             Err(_) => return Err(AppError::new("timeout", "")),
         };
-        Ok(Place::Server(Arc::new(Remote { sftp, process: std::sync::Mutex::new(process) })))
+        Ok(Place::Server(Arc::new(Remote { sftp, server, process: std::sync::Mutex::new(process) })))
     }
 
     fn alive(&self) -> bool {
@@ -167,11 +173,37 @@ impl Place {
         }
     }
 
-    fn same(&self, other: &Place) -> bool {
+    fn is(&self, server: &str) -> bool {
+        matches!(self, Place::Server(remote) if remote.server == server)
+    }
+
+    fn same_channel(&self, other: &Place) -> bool {
         match (self, other) {
             (Place::Mac, Place::Mac) => true,
             (Place::Server(a), Place::Server(b)) => Arc::ptr_eq(a, b),
             _ => false,
+        }
+    }
+
+    /// Whether `folder` of this place is also seen from the other. Two panes can have the same
+    /// server, with the same name or not, and a server can be this Mac. Only a look can tell.
+    async fn shares(&self, folder: &str, other: &Place) -> Result<bool> {
+        if self.same_channel(other) {
+            return Ok(true);
+        }
+        let mark = join(folder, &format!(".term-vlv-{}.mark", uuid::Uuid::new_v4().simple()));
+        self.writer(&mark).await?.shutdown().await.map_err(from_io)?;
+        let seen = other.info(&mark).await;
+        self.delete_tree(&mark).await?;
+        // Without an answer, nothing should be deleted.
+        Ok(seen?.is_some())
+    }
+
+    /// The path without links.
+    async fn real(&self, path: &str) -> Result<String> {
+        match self {
+            Place::Mac => Ok(tokio::fs::canonicalize(path).await.map_err(from_io)?.to_string_lossy().into_owned()),
+            Place::Server(r) => Ok(r.sftp.canonicalize(path).await.map_err(from_sftp)?.to_string()),
         }
     }
 
@@ -498,15 +530,18 @@ impl Counter<'_> {
 pub async fn run(job: &Job, stop: &Notify, tell: &(dyn Fn(Progress) + Send + Sync)) -> Result<Outcome> {
     let mut outcome = Outcome::default();
     let mut counter = Counter { progress: Progress::default(), told: Instant::now(), tell, skipped: 0 };
-    let same = job.from.same(&job.to);
     for name in &job.names {
         valid_name(name)?;
-        let inside = join(&job.from_folder, name);
-        if same && (job.to_folder == inside || job.to_folder.starts_with(&format!("{inside}/"))) {
+    }
+    let same = job.to.shares(&job.to_folder, &job.from).await?;
+    let (from_real, to_real) = (job.from.real(&job.from_folder).await?, job.to.real(&job.to_folder).await?);
+    for name in &job.names {
+        let inside = join(&from_real, name);
+        if same && (to_real == inside || to_real.starts_with(&format!("{inside}/"))) {
             return Err(AppError::new("inside", name));
         }
     }
-    let same_folder = same && job.from_folder.trim_end_matches('/') == job.to_folder.trim_end_matches('/');
+    let same_folder = same && from_real == to_real;
     if same_folder && job.cut {
         return Ok(outcome);
     }
@@ -521,6 +556,7 @@ pub async fn run(job: &Job, stop: &Notify, tell: &(dyn Fn(Progress) + Send + Syn
         let part = join(&job.to_folder, &format!(".term-vlv-{}.part", &mark[..12]));
         let old = join(&job.to_folder, &format!(".term-vlv-{}.old", &mark[..12]));
 
+        let skipped = counter.skipped;
         let mut moved = false;
         if job.cut && same {
             // Another disk needs a copy.
@@ -558,7 +594,8 @@ pub async fn run(job: &Job, stop: &Notify, tell: &(dyn Fn(Progress) + Send + Syn
         if replace && taken {
             job.to.delete_tree(&old).await?;
         }
-        if job.cut && !moved {
+        // What could not be copied would be lost.
+        if job.cut && !moved && counter.skipped == skipped {
             job.from.delete_tree(&source).await?;
         }
         outcome.names.push(final_name);
@@ -625,22 +662,28 @@ async fn copy_tree(from: &Place, source: &str, to: &Place, target: &str, counter
 /// File channels that are open, and jobs that can be stopped.
 #[derive(Default)]
 pub struct Files {
-    open: Mutex<HashMap<String, Place>>,
+    /// Each pane has its own lock, so a server that does not answer only stops its files.
+    open: std::sync::Mutex<HashMap<String, Arc<Mutex<Option<Place>>>>>,
     jobs: std::sync::Mutex<HashMap<String, Arc<Notify>>>,
 }
 
 impl Files {
-    /// This Mac, or the server of a pane.
-    pub async fn place(&self, pane: Option<&str>, sockets: Option<PathBuf>) -> Result<Place> {
+    /// This Mac, or the server of a pane. `server` is the one the person sees: if the pane is
+    /// already in another, nothing must happen there.
+    pub async fn place(&self, pane: Option<&str>, server: &str, sockets: Option<PathBuf>) -> Result<Place> {
         let Some(pane) = pane else { return Ok(Place::Mac) };
-        let mut open = self.open.lock().await;
-        if let Some(place) = open.get(pane).filter(|place| place.alive()) {
+        let slot = self.open.lock().unwrap().entry(pane.into()).or_default().clone();
+        let mut open = slot.lock().await;
+        if let Some(place) = open.as_ref().filter(|place| place.alive() && place.is(server)) {
             return Ok(place.clone());
         }
-        open.remove(pane);
-        let sockets = sockets.ok_or_else(|| AppError::new("disconnected", ""))?;
-        let place = Place::connect(&sockets).await?;
-        open.insert(pane.into(), place.clone());
+        *open = None;
+        let gone = || AppError::new("disconnected", "");
+        let place = Place::connect(&sockets.ok_or_else(gone)?).await?;
+        if !place.is(server) {
+            return Err(gone());
+        }
+        *open = Some(place.clone());
         Ok(place)
     }
 
@@ -770,10 +813,14 @@ mod tests {
         let server = Server::start();
         let pane = Pane::open("/bin/zsh", "", None);
         let files = Files::default();
-        assert_eq!(files.place(Some("p"), Some(pane.sockets())).await.err().unwrap().code, "disconnected");
+        assert_eq!(files.place(Some("p"), "", Some(pane.sockets())).await.err().unwrap().code, "disconnected");
         pane.connect(&server);
-        let place = files.place(Some("p"), Some(pane.sockets())).await.unwrap();
-        assert!(files.place(Some("p"), None).await.unwrap().same(&place), "the channel is reused");
+        let key = pane.status().unwrap().host.unwrap().key();
+        let place = files.place(Some("p"), &key, Some(pane.sockets())).await.unwrap();
+        assert!(files.place(Some("p"), &key, None).await.unwrap().same_channel(&place), "the channel is reused");
+        let other = files.place(Some("p"), "ana@other", Some(pane.sockets())).await;
+        assert_eq!(other.err().unwrap().code, "disconnected", "never the files of another server");
+        let place = files.place(Some("p"), &key, Some(pane.sockets())).await.unwrap_or(place);
         assert!(place.home().await.unwrap().starts_with('/'));
         let root = server.path("files/work");
         fs::create_dir(&root).unwrap();
@@ -798,7 +845,48 @@ mod tests {
         while place.alive() && started.elapsed() < Duration::from_secs(5) {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
-        assert_eq!(files.place(Some("p"), Some(pane.sockets())).await.err().unwrap().code, "disconnected");
+        assert_eq!(files.place(Some("p"), &key, Some(pane.sockets())).await.err().unwrap().code, "disconnected");
+    }
+
+    /// The same folder through two channels: replacing a file with itself must not lose it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn notices_that_two_places_are_the_same() {
+        let server = Server::start();
+        let pane = Pane::open("/bin/zsh", "", None);
+        pane.connect(&server);
+        let one = Place::connect(&pane.sockets()).await.unwrap();
+        let two = Place::connect(&pane.sockets()).await.unwrap();
+        let root = server.path("files/same");
+        fs::create_dir_all(root.join("a/b")).unwrap();
+        fs::write(root.join("x"), "only one").unwrap();
+        symlink(&root, server.path("files/link")).unwrap();
+        for (from, to) in [(&one, &two), (&one, &Place::Mac), (&Place::Mac, &one), (&one, &one)] {
+            for folder in [root.clone(), server.path("files/link")] {
+                go(Job { cut: true, replace: true, ..job(from, &root, &["x"], to, &folder) }).await.unwrap();
+                assert_eq!(fs::read_to_string(root.join("x")).unwrap(), "only one");
+                let inside = go(job(from, &root, &["a"], to, &folder.join("a/b"))).await;
+                assert_eq!(inside.unwrap_err().code, "inside");
+            }
+        }
+        assert_eq!(all(&root), ["a", "x"]);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn moving_keeps_what_cannot_be_copied() {
+        let dir = tempfile::Builder::new().prefix("tv-").tempdir_in("/tmp").unwrap();
+        let (from, to) = (dir.path().join("from"), dir.path().join("to"));
+        fs::create_dir_all(from.join("work")).unwrap();
+        fs::create_dir(&to).unwrap();
+        fs::write(from.join("work/a"), "a").unwrap();
+        let _socket = std::os::unix::net::UnixListener::bind(from.join("work/socket")).unwrap();
+        // Without permission to rename, it has to copy, as between two disks.
+        fs::set_permissions(&from, fs::Permissions::from_mode(0o500)).unwrap();
+        let cut = Job { cut: true, ..job(&Place::Mac, &from, &["work"], &Place::Mac, &to) };
+        let outcome = run(&cut, &Notify::new(), &|_| {}).await;
+        fs::set_permissions(&from, fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(outcome.unwrap().skipped, 1);
+        assert_eq!(all(&from.join("work")), ["a", "socket"]);
+        assert_eq!(all(&to.join("work")), ["a"]);
     }
 
     #[tokio::test(flavor = "multi_thread")]

@@ -52,8 +52,10 @@
   function choose(result: Result | undefined) {
     if (!result) return;
     app.palette = false;
-    app.focusTerminal();
+    const { popup, finds } = app;
     result.run();
+    // Some results open something that needs the keyboard.
+    if (app.finds === finds && (app.popup === popup || !app.popup)) app.focusTerminal();
   }
   function keys(e: KeyboardEvent) {
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];

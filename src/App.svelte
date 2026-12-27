@@ -22,7 +22,7 @@
   import { shortcutOf } from './lib/shortcuts';
   import { terminals } from './lib/terminals';
   import { ui } from './lib/ui.svelte';
-  import { joinPath, normalSizes, quote } from './lib/workspace';
+  import { hostKey, joinPath, normalSizes, quote } from './lib/workspace';
   import './app.css';
 
   const systemLight = matchMedia('(prefers-color-scheme: light)');
@@ -47,13 +47,14 @@
 
   /** Files from Finder: a terminal gets their paths, and the file manager a copy. */
   function dropFiles(paths: string[], position: { x: number; y: number }) {
-    const element = document.elementFromPoint(position.x / devicePixelRatio, position.y / devicePixelRatio);
+    // In macOS the position is already in the units of the page.
+    const element = document.elementFromPoint(position.x, position.y);
     const column = element?.closest<HTMLElement>('[data-files]')?.dataset.files;
     const pane = element?.closest<HTMLElement>('[data-pane]')?.dataset.pane;
     const side = column === 'mac' ? files.mac : column ? files.side : null;
     if (side) {
       const folder = element?.closest<HTMLElement>('.line[data-drop]')?.dataset.name;
-      void files.receive(paths, { pane: side.pane, folder: folder ? joinPath(side.folder, folder) : side.folder });
+      void files.receive(paths, { ...side.place, folder: folder ? joinPath(side.folder, folder) : side.folder });
     } else if (pane) {
       terminals.type(pane, `${paths.map(quote).join(' ')} `, false);
     }
@@ -72,11 +73,11 @@
     api.setBadge(app.noticeCount).catch(() => {});
   });
   // The files follow the active terminal.
-  const server = $derived(app.host?.name ?? null);
+  const server = $derived(app.host && hostKey(app.host));
   const folder = $derived(app.folderOf(app.pane));
   $effect(() => {
-    const [open, pane, name, cwd] = [files.open, app.pane, server, folder];
-    if (open && pane) untrack(() => files.follow(pane, name, cwd));
+    const [open, pane, key, cwd] = [files.open, app.pane, server, folder];
+    if (open && pane) untrack(() => files.follow(pane, key ? app.host : null, cwd));
   });
   $effect(() => {
     files.keep(app.tabs.flatMap((tab) => Object.keys(tab.folders)));

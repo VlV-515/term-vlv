@@ -5,7 +5,7 @@
   import { t } from '../lib/i18n.svelte';
   import { bookmarksIn, canMove, findItem, isFolder, type Item } from '../lib/library';
   import { ui, type MenuItem } from '../lib/ui.svelte';
-  import { COLORS, shortPath, type Color } from '../lib/workspace';
+  import { COLORS, serverName, shortPath, type Color } from '../lib/workspace';
 
   const items = $derived(app.library.bookmarks);
 
@@ -54,7 +54,7 @@
       <button class="open" aria-label={item.name} onclick={() => app.openBookmark(item)}></button>
       {#if item.server}<Server size={15} />{:else}<Laptop size={15} />{/if}
       <span class="text"><span class="cut">{item.name}</span><small class="cut">{[item.server, item.folder && (item.server ? item.folder : shortPath(item.folder, app.home))].filter(Boolean).join(':')}</small></span>
-      {#if item.server && app.library.production.includes(item.server)}<span class="production">{t('production')}</span>{/if}
+      {#if item.server && app.library.production.includes(serverName(item.server))}<span class="production">{t('production')}</span>{/if}
     {/if}
     <span class="side"><button class="icon" aria-label={t('more')} title={t('more')} onclick={(e) => ui.openMenu(e, item.name, menu(item))}><Ellipsis size={15} /></button></span>
   </div>

@@ -28,7 +28,8 @@ Nothing of this is covered by the tests:
 
 - The windows of macOS to save and open a backup.
 - Clicking a notification, and the number in the Dock.
-- Dropping files from Finder.
+- A real drop from Finder. The test only sends its event.
+- With the window covered, macOS does not draw it: the test then skips the keyboard and says so.
 - A server with a second factor, `ProxyJump` or a slow network.
 
 ## Package

@@ -11,8 +11,11 @@
   let count = $state(0);
   let input: HTMLInputElement;
 
-  onMount(() => {
+  $effect(() => {
+    if (app.finds) input.select();
     input.focus();
+  });
+  onMount(() => {
     const stop = terminals.onFound(pane, (now, all) => ([at, count] = [now, all]));
     return () => {
       stop();

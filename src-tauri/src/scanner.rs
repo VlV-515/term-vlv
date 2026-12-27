@@ -19,6 +19,10 @@ pub enum Signal {
         code: i32,
         cwd: String,
     },
+    /// A connection of `ssh` is over. The rest of the line can still run.
+    Left {
+        connection: u32,
+    },
     Bell,
     /// A notice sent by a program (`OSC 9` or `OSC 777`).
     Notice(String),
@@ -90,16 +94,7 @@ impl Scanner {
                         }
                     }
                 },
-                State::Escape => {
-                    self.sequence.clear();
-                    self.state = match byte {
-                        b'[' => State::Control,
-                        b']' => State::Command,
-                        b'P' | b'_' | b'^' | b'X' => State::Ignored,
-                        0x1b => State::Escape,
-                        _ => State::Text,
-                    };
-                }
+                State::Escape => self.escape(byte),
                 State::Control => match byte {
                     0x40..=0x7e => {
                         self.control(byte);
@@ -117,21 +112,32 @@ impl Scanner {
                     0x18 | 0x1a => self.state = State::Text,
                     _ => self.keep(byte),
                 },
-                State::CommandEscape => {
-                    if byte == b'\\' {
-                        signals.extend(self.command());
-                    }
+                State::CommandEscape if byte == b'\\' => {
+                    signals.extend(self.command());
                     self.state = State::Text;
                 }
-                State::Ignored => {
-                    if byte == 0x1b {
-                        self.state = State::IgnoredEscape;
-                    }
-                }
-                State::IgnoredEscape => self.state = if byte == b'\\' { State::Text } else { State::Ignored },
+                State::Ignored => match byte {
+                    0x1b => self.state = State::IgnoredEscape,
+                    0x18 | 0x1a => self.state = State::Text,
+                    _ => {}
+                },
+                State::IgnoredEscape if byte == b'\\' => self.state = State::Text,
+                // Another sequence starts without the end of this one, as in a binary file.
+                State::CommandEscape | State::IgnoredEscape => self.escape(byte),
             }
         }
         signals
+    }
+
+    fn escape(&mut self, byte: u8) {
+        self.sequence.clear();
+        self.state = match byte {
+            b'[' => State::Control,
+            b']' => State::Command,
+            b'P' | b'_' | b'^' | b'X' => State::Ignored,
+            0x1b => State::Escape,
+            _ => State::Text,
+        };
     }
 
     fn keep(&mut self, byte: u8) {
@@ -163,6 +169,7 @@ impl Scanner {
                 match kind {
                     "ready" => Some(Signal::Ready { cwd: text }),
                     "start" => Some(Signal::Start { command: text, hidden: value == "1" }),
+                    "left" => Some(Signal::Left { connection: value.parse().ok()? }),
                     "end" => Some(Signal::End { code: value.parse().ok()?, cwd: text }),
                     _ => None,
                 }
@@ -230,6 +237,9 @@ mod tests {
         // The bell that ends a title is not a bell.
         assert!(scanner.feed(b"\x1b]0;title\x07\x1bP+q\x07\x1b\\").is_empty());
         assert_eq!(scanner.feed(b"\x07"), [Signal::Bell]);
+        // A binary file can open a sequence and never end it.
+        assert!(scanner.feed(b"\x1bPjunk \x1b]also junk").is_empty());
+        assert_eq!(scanner.feed(b"\x1b]9;After\x07"), [Signal::Notice("After".into())]);
         assert_eq!(scanner.feed(b"\x1b]9;Hello\x07\x1b]9;4;1;50\x07"), [Signal::Notice("Hello".into())]);
         assert_eq!(scanner.feed(b"\x1b]777;notify;Build;ready; go\x07"), [Signal::Notice("Build: ready; go".into())]);
     }

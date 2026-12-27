@@ -192,16 +192,25 @@ pub fn has_secret(command: &str) -> bool {
         for (at, _) in text.match_indices(word) {
             let rest = &text[at + word.len()..];
             let end = rest.find(|c: char| !(c.is_alphanumeric() || c == '_' || c == '-')).unwrap_or(rest.len());
-            let mut value = rest[end..].chars();
-            let sign = value.next();
-            let has_value = value.next().is_some_and(|c| !c.is_whitespace());
-            // `--token abc`: the word must belong to an option.
-            let start = text[..at].rfind(char::is_whitespace).map_or(0, |space| space + 1);
-            let option = text[start..].starts_with('-');
-            if has_value && (matches!(sign, Some('=' | ':')) || option && sign == Some(' ')) {
+            let after = &rest[end..];
+            // `X-Token: abc` can have spaces after the sign, and `TOKEN= make` has no value.
+            let value = match after.chars().next() {
+                Some('=') => &after[1..],
+                Some(':') => after[1..].trim_start(),
+                // `--token abc`: the word must belong to an option.
+                Some(c) if c.is_whitespace() => {
+                    let start = text[..at].rfind(char::is_whitespace).map_or(0, |space| space + 1);
+                    if text[start..].starts_with('-') { after.trim_start() } else { "" }
+                }
+                _ => "",
+            };
+            if value.chars().next().is_some_and(|c| !c.is_whitespace()) {
                 return true;
             }
         }
+    }
+    if short_option(command) {
+        return true;
     }
     // `https://user:password@host`
     text.match_indices("://").any(|(at, _)| {
@@ -209,6 +218,24 @@ pub fn has_secret(command: &str) -> bool {
         let host = &rest[..rest.find(|c: char| c == '/' || c.is_whitespace()).unwrap_or(rest.len())];
         host.rsplit_once('@').is_some_and(|(user, _)| user.contains(':'))
     })
+}
+
+/// `curl -u ana:key` and `mysql -pkey`: programs that take a password in a short option.
+fn short_option(text: &str) -> bool {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let runs = |names: &[&str]| words.iter().any(|w| names.contains(&w.rsplit('/').next().unwrap_or(w)));
+    let user = |value: &str| value.trim_matches(['"', '\'']).split_once(':').is_some_and(|(_, key)| !key.is_empty());
+    if runs(&["curl", "wget", "http", "https"]) {
+        let next = |at: usize| words.get(at + 1).is_some_and(|value| user(value));
+        for (at, word) in words.iter().enumerate() {
+            let joined = word.strip_prefix("--user=").or(word.strip_prefix("-u")).is_some_and(user);
+            if joined || matches!(*word, "-u" | "--user" | "-a" | "--auth" | "--proxy-user") && next(at) {
+                return true;
+            }
+        }
+    }
+    runs(&["mysql", "mysqldump", "mysqladmin", "mariadb", "mariadb-dump"])
+        && words.iter().any(|w| w.len() > 2 && w.starts_with("-p") && !w.starts_with("-p="))
 }
 
 #[cfg(test)]
@@ -273,6 +300,12 @@ mod tests {
             "curl -H 'Authorization: Basic abc' x",
             "app --password hunter2",
             "app --api-key=abc",
+            "app --password   abc",
+            "curl -H 'X-Auth-Token: abc' x",
+            "curl -H 'X-Api-Key:  abc' x",
+            "curl -u ana:abc https://x.example",
+            "curl -sS --user 'ana:abc' x",
+            "mysql -u root -pabc shop",
             "git clone https://ana:abc@example.com/r.git",
             "curl 'https://x.example/?access_token=abc'",
         ] {
@@ -284,6 +317,10 @@ mod tests {
             "git clone git@example.com:a/b.git",
             "curl https://x.example/a:b",
             "man passwd",
+            "curl -u ana https://x.example",
+            "mysql -u root -p -P3306 shop",
+            "mkdir -parents a:b",
+            "TOKEN= make",
         ] {
             assert!(!has_secret(command), "{command}");
         }

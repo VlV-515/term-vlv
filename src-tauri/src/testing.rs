@@ -66,7 +66,7 @@ impl Pane {
     }
 
     pub fn send(&self, text: &str) {
-        self.terminals.write(PANE, &format!("{text}\r")).unwrap();
+        self.terminals.write(PANE, format!("{text}\r"));
     }
 
     pub fn text(&self) -> String {
@@ -105,7 +105,7 @@ impl Pane {
     pub fn connect(&self, server: &Server) {
         self.send(&format!("ssh -F '{}' box", server.path("config").display()));
         self.wait_for("question", || self.status().is_some_and(|s| s.waiting));
-        assert!(connection::socket(&self.sockets()).is_none(), "the socket must not exist before the login");
+        assert!(connection::latest(&self.sockets()).is_none(), "the socket must not exist before the login");
         self.send(PASSPHRASE);
         self.wait_for("server", || self.status().is_some_and(|s| s.host.is_some()));
     }

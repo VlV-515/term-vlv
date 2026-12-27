@@ -37,13 +37,14 @@ export interface Api {
   importHistory(): Promise<number>;
   servers(): Promise<Host[]>;
 
-  filesHome(pane: string | null): Promise<string>;
+  /** Folder where the place starts. */
+  filesHome(place: Omit<Place, 'folder'>): Promise<string>;
   listFiles(place: Place): Promise<Listing>;
   existingFiles(place: Place, names: string[]): Promise<string[]>;
   makeFile(place: Place, name: string, isFolder: boolean): Promise<void>;
   renameFile(place: Place, from: string, to: string): Promise<void>;
   deleteFiles(place: Place, names: string[]): Promise<void>;
-  previewFile(pane: string | null, path: string): Promise<Preview>;
+  previewFile(place: Place, name: string): Promise<Preview>;
   transfer(id: string, from: Place, names: string[], to: Place, cut: boolean, replace: boolean, progress: (now: Progress) => void): Promise<Outcome>;
   stopTransfer(id: string): Promise<void>;
   openFile(path: string): Promise<void>;
@@ -92,13 +93,13 @@ const native: Api = {
   importHistory: () => invoke('history_import'),
   servers: () => invoke('servers'),
 
-  filesHome: (pane) => invoke('files_home', { pane }),
-  listFiles: ({ pane, folder }) => invoke('files_list', { pane, path: folder }),
-  existingFiles: ({ pane, folder }, names) => invoke('files_existing', { pane, folder, names }),
-  makeFile: ({ pane, folder }, name, isFolder) => invoke('files_make', { pane, folder, name, isFolder }),
-  renameFile: ({ pane, folder }, from, to) => invoke('files_rename', { pane, folder, from, to }),
-  deleteFiles: ({ pane, folder }, names) => invoke('files_delete', { pane, folder, names }),
-  previewFile: (pane, path) => invoke('files_preview', { pane, path }),
+  filesHome: (place) => invoke('files_home', { at: { ...place, folder: '' } }),
+  listFiles: (at) => invoke('files_list', { at }),
+  existingFiles: (at, names) => invoke('files_existing', { at, names }),
+  makeFile: (at, name, isFolder) => invoke('files_make', { at, name, isFolder }),
+  renameFile: (at, from, to) => invoke('files_rename', { at, from, to }),
+  deleteFiles: (at, names) => invoke('files_delete', { at, names }),
+  previewFile: (at, name) => invoke('files_preview', { at, name }),
   transfer(id, from, names, to, cut, replace, progress) {
     const channel = new Channel<Progress>();
     channel.onmessage = progress;

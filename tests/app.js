@@ -138,6 +138,49 @@
       equal((await answer(null)).fields.length, 2);
       app.panel = null;
     });
+    await check('running a command does not join what was half written', async () => {
+      terminals.type(app.pane, 'echo half', false);
+      await until('the text', () => screen().includes('echo half'));
+      run('echo whole-$((3 + 4))');
+      await until('the result', () => /^whole-7$/m.test(screen()));
+    });
+    await check('the keyboard goes where the person expects', async () => {
+      const inTerminal = () => document.activeElement?.closest('.terminal-host');
+      app.focusTerminal();
+      // macOS does not draw a covered window, and the keyboard waits for a drawing.
+      if (!(await Promise.race([new Promise((r) => requestAnimationFrame(() => r(true))), pause(1500)]))) {
+        results.push({ name: '  (the window was covered: the keyboard was not checked)', ok: true });
+        return;
+      }
+      await until('the terminal', inTerminal);
+      const named = ui.askName('Test', 'old name');
+      await until('the field', () => document.activeElement?.name === 'name');
+      equal(getSelection().toString() || document.activeElement.value.slice(document.activeElement.selectionStart, document.activeElement.selectionEnd), 'old name');
+      ui.question.answer(null);
+      await named;
+      await until('the terminal again', inTerminal);
+      const plain = ui.ask({ title: 'Test', action: 'Go' });
+      await until('the main button', () => document.activeElement?.type === 'submit');
+      ui.question.answer(null);
+      await plain;
+      app.run('find');
+      await until('the bar', () => document.activeElement?.closest('.find'));
+      terminals.focus(app.pane);
+      app.run('find');
+      await until('the bar again', () => document.activeElement?.closest('.find'));
+      app.finding = false;
+      app.run('palette');
+      await until('the palette', () => document.activeElement?.role === 'combobox');
+      app.run('palette');
+      await until('the terminal at the end', inTerminal);
+    });
+    await check('files dropped from Finder write their paths', async () => {
+      const box = document.querySelector('.terminal-host').getBoundingClientRect();
+      const payload = { paths: [`${MAC}/a b.txt`], position: { x: box.left + 20, y: box.top + 20 } };
+      await invoke('plugin:event|emit_to', { target: { kind: 'Webview', label: 'main' }, event: 'tauri://drag-drop', payload });
+      await until('the path', () => screen().replaceAll('\n', '').includes("a b.txt'"));
+      run('true');
+    });
     await check('a lot of output does not stop the window', async () => {
       const started = Date.now();
       run('seq 1 150000; echo all-$((1 + 1))');
@@ -207,8 +250,8 @@
       await answer({ name: 'renamed.txt' });
       await until('the name', () => side.entries.some((x) => x.name === 'renamed.txt'));
       files.hold(side, ['renamed.txt'], true);
-      await files.transfer(files.clipboard.from, ['renamed.txt'], { pane: side.pane, folder: `${REMOTE}/inside` }, true);
-      await files.transfer({ pane: side.pane, folder: `${REMOTE}/inside` }, ['renamed.txt'], files.mac.place, false);
+      await files.transfer(files.clipboard.from, ['renamed.txt'], { ...side.place, folder: `${REMOTE}/inside` }, true);
+      await files.transfer({ ...side.place, folder: `${REMOTE}/inside` }, ['renamed.txt'], files.mac.place, false);
       await until('the download', () => files.mac.entries.some((x) => x.name === 'renamed.txt'));
       // Taken names: keep both.
       const again = files.transfer(side.place, ['hello.txt'], { pane: null, folder: `${MAC}/work` }, false);

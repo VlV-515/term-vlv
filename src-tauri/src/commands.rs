@@ -1,7 +1,7 @@
 //! Thin commands: take the call, use a module, return.
 
 use crate::error::{AppError, Result};
-use crate::files::{Files, Job, Listing, Outcome, Place, Preview, Progress};
+use crate::files::{Files, Job, Listing, Outcome, Place, Preview, Progress, join};
 use crate::history::{Entry, History, Query};
 use crate::servers::{self, Server};
 use crate::store::{self, Store};
@@ -61,10 +61,10 @@ pub async fn terminal_open(
     .await
 }
 
+/// Not async, so the calls keep their order.
 #[tauri::command]
-pub async fn terminal_write(terminals: State<'_, Terminals>, id: String, data: String) -> Result<()> {
-    let terminals = terminals.inner().clone();
-    blocking(move || terminals.write(&id, &data)).await
+pub fn terminal_write(terminals: State<Terminals>, id: &str, data: String) {
+    terminals.write(id, data);
 }
 
 #[tauri::command]
@@ -169,51 +169,55 @@ pub async fn servers() -> Result<Vec<Server>> {
     blocking(|| Ok(servers::list(&home()))).await
 }
 
-/// This Mac without a pane; with one, the server where it has a session.
-async fn place(app: &AppHandle, pane: Option<&str>) -> Result<Place> {
-    let sockets = pane.and_then(|pane| app.state::<Terminals>().sockets(pane));
-    app.state::<Files>().place(pane, sockets).await
-}
-
-#[tauri::command]
-pub async fn files_home(app: AppHandle, pane: Option<String>) -> Result<String> {
-    place(&app, pane.as_deref()).await?.home().await
-}
-
-#[tauri::command]
-pub async fn files_list(app: AppHandle, pane: Option<String>, path: String) -> Result<Listing> {
-    place(&app, pane.as_deref()).await?.list(&path).await
-}
-
-#[tauri::command]
-pub async fn files_existing(app: AppHandle, pane: Option<String>, folder: String, names: Vec<String>) -> Result<Vec<String>> {
-    place(&app, pane.as_deref()).await?.existing(&folder, &names).await
-}
-
-#[tauri::command]
-pub async fn files_make(app: AppHandle, pane: Option<String>, folder: String, name: String, is_folder: bool) -> Result<()> {
-    place(&app, pane.as_deref()).await?.make(&folder, &name, is_folder).await
-}
-
-#[tauri::command]
-pub async fn files_rename(app: AppHandle, pane: Option<String>, folder: String, from: String, to: String) -> Result<()> {
-    place(&app, pane.as_deref()).await?.rename_in(&folder, &from, &to).await
-}
-
-#[tauri::command]
-pub async fn files_delete(app: AppHandle, pane: Option<String>, folder: String, names: Vec<String>) -> Result<()> {
-    place(&app, pane.as_deref()).await?.delete(&folder, &names).await
-}
-
-#[tauri::command]
-pub async fn files_preview(app: AppHandle, pane: Option<String>, path: String) -> Result<Preview> {
-    place(&app, pane.as_deref()).await?.preview(&path).await
-}
-
+/// Folder or file of this Mac, or of the server where a pane has a session.
 #[derive(Deserialize)]
-pub struct Side {
+pub struct Spot {
     pane: Option<String>,
+    /// Which server the interface shows, as `Host::key` writes it.
+    server: Option<String>,
     folder: String,
+}
+
+async fn place(app: &AppHandle, spot: &Spot) -> Result<Place> {
+    let pane = spot.pane.as_deref();
+    let sockets = pane.and_then(|pane| app.state::<Terminals>().sockets(pane));
+    app.state::<Files>().place(pane, spot.server.as_deref().unwrap_or_default(), sockets).await
+}
+
+/// The folder of `at` does not matter.
+#[tauri::command]
+pub async fn files_home(app: AppHandle, at: Spot) -> Result<String> {
+    place(&app, &at).await?.home().await
+}
+
+#[tauri::command]
+pub async fn files_list(app: AppHandle, at: Spot) -> Result<Listing> {
+    place(&app, &at).await?.list(&at.folder).await
+}
+
+#[tauri::command]
+pub async fn files_existing(app: AppHandle, at: Spot, names: Vec<String>) -> Result<Vec<String>> {
+    place(&app, &at).await?.existing(&at.folder, &names).await
+}
+
+#[tauri::command]
+pub async fn files_make(app: AppHandle, at: Spot, name: String, is_folder: bool) -> Result<()> {
+    place(&app, &at).await?.make(&at.folder, &name, is_folder).await
+}
+
+#[tauri::command]
+pub async fn files_rename(app: AppHandle, at: Spot, from: String, to: String) -> Result<()> {
+    place(&app, &at).await?.rename_in(&at.folder, &from, &to).await
+}
+
+#[tauri::command]
+pub async fn files_delete(app: AppHandle, at: Spot, names: Vec<String>) -> Result<()> {
+    place(&app, &at).await?.delete(&at.folder, &names).await
+}
+
+#[tauri::command]
+pub async fn files_preview(app: AppHandle, at: Spot, name: String) -> Result<Preview> {
+    place(&app, &at).await?.preview(&join(&at.folder, &name)).await
 }
 
 /// Copies or moves inside a place or between two.
@@ -222,18 +226,18 @@ pub struct Side {
 pub async fn files_transfer(
     app: AppHandle,
     id: String,
-    from: Side,
+    from: Spot,
     names: Vec<String>,
-    to: Side,
+    to: Spot,
     cut: bool,
     replace: bool,
     progress: Channel<Progress>,
 ) -> Result<Outcome> {
     let job = Job {
-        from: place(&app, from.pane.as_deref()).await?,
+        from: place(&app, &from).await?,
         from_folder: from.folder,
         names,
-        to: place(&app, to.pane.as_deref()).await?,
+        to: place(&app, &to).await?,
         to_folder: to.folder,
         cut,
         replace,

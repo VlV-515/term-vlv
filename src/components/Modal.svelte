@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
 
   interface Props {
     label: string;
@@ -8,15 +8,18 @@
     top?: boolean;
     /** Focuses the dialog itself instead of its first button. */
     quiet?: boolean;
+    /** Once it is on screen, which is when something inside can have the keyboard. */
+    onopen?: () => void;
     onclose: () => void;
     children: Snippet;
   }
-  let { label, width = '440px', height, top = false, quiet = false, onclose, children }: Props = $props();
+  let { label, width = '440px', height, top = false, quiet = false, onopen, onclose, children }: Props = $props();
   let dialog: HTMLDialogElement;
 
   $effect(() => {
     dialog.showModal();
     if (quiet) dialog.focus();
+    untrack(() => onopen?.());
   });
   // A drag that starts inside and ends on the backdrop must not close it.
   let pressed = false;

@@ -44,6 +44,8 @@ ssh ── socket ── connection.rs ── files.rs ── files.svelte.ts �
 - **Its marks have a secret for each session.** A file shown with `cat` cannot pretend that a command ended.
 - **SSH is the one of macOS.** A function adds the options to share the connection. Agents, `ProxyJump` and hardware keys work because nothing replaces them. See [SSH.md](SSH.md).
 - **The window sets the pace.** Rust stops reading a shell when more than 1 MB is waiting to be drawn, so endless output cannot fill the memory.
+- **One thread writes to each shell**, so what is typed arrives in order.
+- **Every file operation says which server it is for.** If the pane is in another one, nothing happens.
 - **Restored tabs start when they are visited.** Opening the app does not start twenty shells or ask for five passwords.
 - **Transfers use a temporary name.** The final name appears only when the copy is complete.
 - **Saved files that cannot be read are set aside**, never overwritten.

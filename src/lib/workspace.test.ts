@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { connectCommand, moveNextTo, newTab, normalSizes, ordered, panesOf, place, quote, readSession, setRatio, shortPath, split, step, without, type Layout, type Tab } from './workspace';
+import { connectCommand, moveNextTo, newTab, normalSizes, ordered, panesOf, place, quote, readSession, serverName, setRatio, shortPath, split, step, without, type Layout, type Tab } from './workspace';
 
 const tab = (id: string, group: string | null = null): Tab => ({ ...newTab(null), id, group });
 const ids = (tabs: Tab[]) => tabs.map((x) => x.id).join('');
@@ -58,6 +58,9 @@ test('commands are safe for a shell', () => {
   expect(quote("it's $HOME")).toBe(`'it'\\''s $HOME'`);
   expect(quote('-oProxyCommand=x')).toBe("'-oProxyCommand=x'");
   expect(connectCommand('web')).toBe('ssh web');
+  expect(connectCommand('-oProxyCommand=x')).toBe(`ssh -- '-oProxyCommand=x'`);
+  expect(connectCommand('ssh://ana@box:2200')).toBe(`ssh ssh://ana@box:2200`);
+  expect(['web', 'ana@web', 'ssh://ana@web:22'].map(serverName)).toEqual(['web', 'web', 'web']);
   expect(connectCommand('web', '/my site')).toBe(`ssh -t web 'cd '\\''/my site'\\'' && exec "$SHELL" -l'`);
   expect(shortPath('/Users/ana2/x', '/Users/ana')).toBe('/Users/ana2/x');
   expect(shortPath('/Users/ana/x', '/Users/ana')).toBe('~/x');

@@ -4,15 +4,15 @@ import { app } from './app.svelte';
 import { arrange, select, type Sort, type SortBy } from './file-list';
 import { t } from './i18n.svelte';
 import { terminals } from './terminals';
-import type { FileEntry, Place, Preview, Progress } from './types';
+import type { FileEntry, Host, Place, Preview, Progress } from './types';
 import { errorText, ui } from './ui.svelte';
-import { joinPath, newId, parentPath, quote } from './workspace';
+import { hasControl, hostKey, joinPath, newId, parentPath, quote } from './workspace';
 
 /** One column: a folder of a place. */
 export class Side {
   /** Pane whose server it shows; `null` is this Mac. */
   pane = $state<string | null>(null);
-  server = $state<string | null>(null);
+  host = $state.raw<Host | null>(null);
   folder = $state('');
   entries = $state.raw<FileEntry[]>([]);
   loading = $state(false);
@@ -25,13 +25,16 @@ export class Side {
   #last: string | null = null;
   #request = 0;
 
-  constructor(pane: string | null, server: string | null) {
+  constructor(pane: string | null, host: Host | null) {
     this.pane = pane;
-    this.server = server;
+    this.host = host;
+  }
+  get server() {
+    return this.host?.name ?? null;
   }
 
   get place(): Place {
-    return { pane: this.pane, folder: this.folder };
+    return { pane: this.pane, server: this.host && hostKey(this.host), folder: this.folder };
   }
   get label() {
     return this.server ?? t('thisMac');
@@ -43,7 +46,8 @@ export class Side {
     this.loading = true;
     this.error = '';
     try {
-      const { path, entries } = await api.listFiles({ pane: this.pane, folder: folder ?? (await api.filesHome(this.pane)) });
+      const { place } = this;
+      const { path, entries } = await api.listFiles({ ...place, folder: folder ?? (await api.filesHome(place)) });
       if (request !== this.#request) return;
       if (path !== this.folder) {
         this.selected = [];
@@ -110,10 +114,11 @@ class Files {
   };
 
   /** Shows the files of a pane. In this Mac they follow the folder of the shell. */
-  follow(pane: string, server: string | null, cwd: string | null) {
+  follow(pane: string, host: Host | null, cwd: string | null) {
+    const server = host && hostKey(host);
     let side = this.#sides.get(pane);
-    if (!side || side.server !== server) {
-      side = new Side(server ? pane : null, server);
+    if (!side || side.place.server !== server) {
+      side = new Side(host ? pane : null, host);
       this.#sides.set(pane, side);
       this.#followed.delete(pane);
     }
@@ -160,7 +165,7 @@ class Files {
   async show(side: Side, path: string) {
     const name = path.split('/').at(-1) ?? path;
     this.preview = { side, path, name, content: null, error: '' };
-    const { content, error } = await api.previewFile(side.pane, path).then(
+    const { content, error } = await api.previewFile({ ...side.place, folder: parentPath(path) }, name).then(
       (content) => ({ content, error: '' }),
       (error) => ({ content: null, error: errorText(error) }),
     );
@@ -190,36 +195,38 @@ class Files {
   // ---------- Actions ----------
 
   async make(side: Side, isFolder: boolean) {
+    // The folder on screen can change while the question is open.
+    const { place } = side;
     const name = await ui.askName(isFolder ? t('newFolder') : t('newFile'), '', t('create'));
-    if (!name) return;
-    await this.#change(side, () => api.makeFile(side.place, name, isFolder), name);
+    if (name) await this.#change(side, place, () => api.makeFile(place, name, isFolder), name);
   }
   async rename(side: Side, name: string) {
-    const next = await ui.askName(t('rename'), name);
-    if (next && next !== name) await this.#change(side, () => api.renameFile(side.place, name, next), next);
-  }
-  async #change(side: Side, run: () => Promise<void>, select?: string) {
     const { place } = side;
+    const next = await ui.askName(t('rename'), name);
+    if (next && next !== name) await this.#change(side, place, () => api.renameFile(place, name, next), next);
+  }
+  async #change(side: Side, place: Place, run: () => Promise<void>, select?: string) {
     try {
       await run();
     } catch (error) {
       ui.fail(error);
     }
     this.#reload([place]);
-    if (select) side.selected = [select];
+    if (select && side.folder === place.folder) side.selected = [select];
   }
   async remove(side: Side, names: string[]) {
     if (!names.length) return;
+    const { place } = side;
     const local = side.pane === null;
     const sure = await ui.ask({
       title: local ? t('toTrash') : t('deleteFiles', { place: side.label }),
       text: local ? undefined : t('noUndo'),
       production: !local && app.library.production.includes(side.label),
-      code: names.map((name) => joinPath(side.folder, name)).join('\n'),
+      code: names.map((name) => joinPath(place.folder, name)).join('\n'),
       action: local ? t('toTrashAction') : t('remove'),
       danger: true,
     });
-    if (sure) await this.#change(side, () => api.deleteFiles(side.place, names));
+    if (sure) await this.#change(side, place, () => api.deleteFiles(place, names));
   }
   hold(side: Side, names: string[], cut: boolean) {
     if (!names.length) return;
@@ -243,17 +250,18 @@ class Files {
   }
   /** Goes to a folder in the terminal. In a server it is only written: something can be running there. */
   goHere(side: Side) {
+    if (hasControl(side.folder)) return ui.fail({ code: 'bad_name', detail: side.folder });
     const command = `cd ${quote(side.folder)}`;
     const status = app.status[app.pane];
-    if (side.server) {
+    if (side.host) {
       if (side.pane === app.pane) terminals.type(app.pane, command, false);
-      else app.connect(side.server, side.folder);
+      else app.connect(side.host.target ?? side.host.name, side.folder);
     } else if (status && !status.command) terminals.type(app.pane, command, true);
     else app.newTab(side.folder);
   }
 
   #label(place: Place) {
-    return place.pane ? (app.status[place.pane]?.host?.name ?? '') : t('thisMac');
+    return place.server?.split(' ')[0] ?? t('thisMac');
   }
   async transfer(from: Place, names: string[], to: Place, cut: boolean) {
     if (!names.length || !to.folder) return;

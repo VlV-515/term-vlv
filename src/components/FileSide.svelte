@@ -14,7 +14,7 @@
   const key = $derived(main ? 'main' : 'mac');
   const chosen = $derived(side.selected);
   const held = $derived(files.clipboard);
-  const isCut = (name: string) => !!held?.cut && held.from.pane === side.pane && held.from.folder === side.folder && held.names.includes(name);
+  const isCut = (name: string) => !!held?.cut && held.from.pane === side.pane && held.from.server === side.place.server && held.from.folder === side.folder && held.names.includes(name);
   const canSend = $derived(!!side.server || !!files.other(side)?.server);
   let list = $state<HTMLElement>();
 
@@ -68,7 +68,7 @@
       // As in Finder: inside the same place it moves, unless ⌥ is pressed.
       drop: ({ id }, e) => {
         const { to, folder } = target(id)!;
-        void files.transfer(side.place, names, { pane: to.pane, folder }, to.pane === side.pane && !e.altKey);
+        void files.transfer(side.place, names, { ...to.place, folder }, to.pane === side.pane && !e.altKey);
       },
     });
   }
