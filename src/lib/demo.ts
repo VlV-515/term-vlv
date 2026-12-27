@@ -49,14 +49,16 @@ const saved: Record<string, unknown> = {
   library: {
     version: 1,
     production: ['web-1'],
-    bookmarks: [
-      { id: 'b1', name: 'Shop', color: 'blue', open: true, items: [{ id: 'b2', name: 'Code', server: null, folder: `${HOME}/Projects/shop` }, { id: 'b3', name: 'Server', server: 'web-1', folder: '/var/www/shop' }, { id: 'b4', name: 'Logs', color: 'green', open: false, items: [{ id: 'b5', name: 'Access', server: 'web-1', folder: '/home/deploy/logs' }] }] },
-      { id: 'b6', name: 'Blog', server: null, folder: `${HOME}/Projects/blog` },
-    ],
+    groups: {
+      favorites: [{ id: 'g1', name: 'Shop', color: 'blue', open: true }, { id: 'g2', name: 'Server care', color: 'green', open: true }],
+      servers: [{ id: 'g3', name: 'Work', color: 'orange', open: true }],
+    },
+    serverGroup: { 'web-1': 'g3', staging: 'g3' },
     favorites: [
-      { id: 'f1', name: 'Run the tests', command: 'npm test' },
-      { id: 'f2', name: 'Follow a log', command: 'tail -f {{file}} -n {{lines}}' },
-      { id: 'f3', name: 'Free space', command: 'df -h' },
+      { id: 'f1', name: 'Run the tests', command: 'npm test', group: 'g1' },
+      { id: 'f2', name: 'Follow a log', command: 'tail -f {{file}} -n {{lines}}', group: 'g2' },
+      { id: 'f3', name: 'Free space', command: 'df -h', group: 'g2' },
+      { id: 'f4', name: 'Git status', command: 'git status', group: null },
     ],
   },
 };

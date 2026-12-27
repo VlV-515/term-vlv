@@ -1,6 +1,6 @@
 ---
 name: term-vlv
-description: How to add or change a feature of Term vlv (terminal, tabs, files over SSH, bookmarks, history) and prove that it works in the real app. Use it for any change in src/ or src-tauri/.
+description: How to add or change a feature of Term vlv (terminal, tabs, files over SSH, favorites, history) and prove that it works in the real app. Use it for any change in src/ or src-tauri/.
 ---
 
 # Change Term vlv

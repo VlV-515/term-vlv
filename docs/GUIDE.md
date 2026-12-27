@@ -24,12 +24,6 @@ The mark stays until you open the tab. With the panel hidden, its button shows h
 - `⌘←` and `⌘→` go to the start and the end of the line, and `⌘⌫` deletes it.
 - Pasting several lines, or something with `sudo`, asks first.
 
-## Bookmarks
-
-`⌥⌘B` saves the folder of the terminal. In a server it saves the server, and also its folder if the files are open.
-
-Folders can go inside folders. Drag to sort, or use **Move to**. **Open all in a tab group** opens everything in a folder. Each server asks for its password when you visit its tab, not all at once.
-
 ## Favorite commands
 
 Click a favorite to write it in the terminal, or press ▶ to run it. Write `{{name}}` in the parts that change and it asks for them:
@@ -37,6 +31,8 @@ Click a favorite to write it in the terminal, or press ▶ to run it. Write `{{n
 ```sh
 docker logs -f {{container}} --tail {{lines}}
 ```
+
+Put them in groups to keep them sorted: create one with the folder button, and drag favorites into it or use their menu. Drag groups to sort them, and right-click one to rename it or change its color. Deleting a group keeps what it has.
 
 ## History
 
@@ -49,6 +45,8 @@ What you type inside a server is not saved: only that server knows it.
 They come from `~/.ssh/config`. Mark the important ones as **Production**: their terminal turns red, and running a favorite or a command of the history there needs a confirmation.
 
 What you type yourself never asks.
+
+Servers have groups too, separate from those of favorites. **Open all in a tab group**, in the menu of a group, connects to every server in it. Each one asks for its password when you visit its tab, not all at once. Groups never change `~/.ssh/config`.
 
 ## Files
 
@@ -71,6 +69,6 @@ What you type yourself never asks.
 
 ## Backup
 
-**Settings > Backup** saves favorites, bookmarks, production marks and settings in one JSON file. It has no history, passwords or keys. Its commands and paths are readable, so do not keep secrets in them.
+**Settings > Backup** saves favorites, groups, production marks and settings in one JSON file. It has no history, passwords or keys. Its commands and paths are readable, so do not keep secrets in them.
 
 Importing asks whether to **combine**, which adds what you do not have and keeps your settings, or to **replace** everything.

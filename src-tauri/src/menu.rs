@@ -28,7 +28,6 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, spanish: bool) -> tauri::Result<Men
         .item(&item("split-right", "Split right", "Dividir a la derecha", "Cmd+D")?)
         .item(&item("split-down", "Split down", "Dividir abajo", "Cmd+Shift+D")?)
         .separator()
-        .item(&item("add-bookmark", "Bookmark this location", "Agregar ubicación a marcadores", "Cmd+Alt+B")?)
         .separator()
         .item(&item("close", "Close", "Cerrar", "Cmd+W")?)
         .build()?;
@@ -49,7 +48,6 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, spanish: bool) -> tauri::Result<Men
         .separator()
         .item(&item("tabs", "Show or hide tabs", "Mostrar u ocultar pestañas", "Cmd+B")?)
         .item(&item("files", "Files", "Archivos", "Cmd+Shift+E")?)
-        .item(&item("bookmarks", "Bookmarks", "Marcadores", "Cmd+Shift+B")?)
         .item(&item("favorites", "Favorite commands", "Comandos favoritos", "Cmd+Shift+F")?)
         .item(&item("history", "History", "Historial", "Cmd+Shift+H")?)
         .item(&item("servers", "Servers", "Servidores", "Cmd+Shift+S")?)

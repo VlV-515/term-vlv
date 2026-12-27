@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { Bookmark, Columns2, FolderOpen, History, PanelLeft, Plus, Rows2, Search, Server, Settings, Star } from '@lucide/svelte';
+  import { Columns2, FolderOpen, History, PanelLeft, Plus, Rows2, Search, Server, Settings, Star } from '@lucide/svelte';
   import { app, type Popup } from '../lib/app.svelte';
   import { files } from '../lib/files.svelte';
   import { t, type Key } from '../lib/i18n.svelte';
   import { keysOf } from '../lib/shortcuts';
 
   const popups = [
-    { id: 'bookmarks', icon: Bookmark },
     { id: 'favorites', icon: Star },
     { id: 'history', icon: History },
     { id: 'servers', icon: Server },

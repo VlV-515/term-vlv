@@ -138,10 +138,6 @@ class Files {
       this.#followed.delete(pane);
     }
   }
-  remoteFolder = (pane: string) => {
-    const side = this.#sides.get(pane);
-    return side?.server && !side.error && side.folder ? side.folder : null;
-  };
   toggleBoth() {
     this.both = !this.both;
     if (this.both) void this.mac.go(this.mac.folder || null);
@@ -312,5 +308,4 @@ export const files = new Files();
 app.transfers = () => files.transfers.length;
 app.toggleFiles = files.toggle;
 app.openPath = files.openPath;
-app.remoteFolder = files.remoteFolder;
 app.closePreview = files.closePreview;

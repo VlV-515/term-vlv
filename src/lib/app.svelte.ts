@@ -1,17 +1,18 @@
 /** Shared state of the window and every action. Components read it and call it. */
+import { FolderPlus, Ungroup } from '@lucide/svelte';
 import { api } from './api';
 import { duration } from './format';
 import { language, t } from './i18n.svelte';
-import { addItem, bookmarksIn, changeItem, combine, emptyLibrary, findItem, foldersIn, holes, fill, isFolder, moveBeside, moveInto, readLibrary, withoutItem, type Bookmark, type Favorite, type Folder, type Library } from './library';
+import { combine, emptyLibrary, fill, holes, readLibrary, setGroup, withoutGroup, type Favorite, type Kind, type Library } from './library';
 import { clamp, defaults, FONT, readSettings, record, type Settings } from './settings';
 import { terminals, type Options } from './terminals';
 import type { Document, Host, Status, TerminalEvent } from './types';
-import { ui } from './ui.svelte';
+import { ui, type MenuItem } from './ui.svelte';
 import * as work from './workspace';
 import type { Direction, Group, Session, Sizes, Tab } from './workspace';
 
 export type Section = 'general' | 'shortcuts' | 'servers' | 'backup' | 'about';
-export type Popup = 'bookmarks' | 'favorites' | 'history' | 'servers';
+export type Popup = 'favorites' | 'history' | 'servers';
 export interface Notice {
   kind: 'done' | 'failed' | 'waiting';
   text: string;
@@ -19,7 +20,7 @@ export interface Notice {
 }
 /** From here on, a command is long enough to tell that it ended. */
 const LONG = 5000;
-const POPUPS: Popup[] = ['bookmarks', 'favorites', 'history', 'servers'];
+const POPUPS: Popup[] = ['favorites', 'history', 'servers'];
 
 class App {
   ready = $state(false);
@@ -51,8 +52,6 @@ class App {
   /** Opens something of this Mac in the file manager. */
   openPath: (path: string) => void = () => {};
   toggleFiles = () => {};
-  /** Folder on screen in the file manager, for the server of a pane. */
-  remoteFolder: (pane: string) => string | null = () => null;
   /** Closes what the file manager has on top. True if there was something. */
   closePreview = () => false;
 
@@ -391,17 +390,19 @@ class App {
     await this.type(command, run);
   }
   async editFavorite(favorite: Partial<Favorite> = {}) {
+    const groups = this.library.groups.favorites;
     const answer = await ui.ask({
       title: favorite.id ? t('edit') : t('newFavorite'),
       fields: [
         { name: 'name', label: t('name'), value: favorite.name },
         { name: 'command', label: t('command'), value: favorite.command, hint: t('holesHint'), mono: true },
+        ...(groups.length ? [{ name: 'group', label: t('group'), value: favorite.group ?? '', options: [{ value: '', label: t('noGroup') }, ...groups.map(({ id, name }) => ({ value: id, label: name }))] }] : []),
       ],
       action: t('save'),
     });
     const command = answer?.command.trim();
     if (!answer || !command) return;
-    const saved = { id: favorite.id ?? work.newId(), name: answer.name.trim() || command, command };
+    const saved = { id: favorite.id ?? work.newId(), name: answer.name.trim() || command, command, group: answer.group || null };
     const { favorites } = this.library;
     this.changeLibrary({ favorites: favorite.id ? favorites.map((x) => (x.id === saved.id ? saved : x)) : [...favorites, saved] });
     ui.toast(t('saved'));
@@ -409,8 +410,11 @@ class App {
   removeFavorite(id: string) {
     this.changeLibrary({ favorites: this.library.favorites.filter((x) => x.id !== id) });
   }
+  /** Beside another, in its group. */
   moveFavorite(id: string, target: string, after: boolean) {
-    this.changeLibrary({ favorites: work.moveNextTo(this.library.favorites, id, target, after) });
+    const group = this.library.favorites.find((x) => x.id === target)?.group ?? null;
+    const { favorites } = setGroup(this.library, 'favorites', id, group);
+    this.changeLibrary({ favorites: work.moveNextTo(favorites, id, target, after) });
   }
 
   // ---------- Servers ----------
@@ -427,76 +431,47 @@ class App {
     this.changeLibrary({ production: production.includes(name) ? production.filter((x) => x !== name) : [...production, name] });
   }
 
-  // ---------- Bookmarks ----------
+  /** Opens every server of a group. Each one asks for its password when its tab is visited. */
+  connectAll({ name, color }: Group, servers: string[]) {
+    const group = this.addGroup(name, color);
+    servers.forEach((server, at) => this.connect(server, null, { group, name: server, stay: at > 0 }));
+  }
 
-  openBookmark(bookmark: Bookmark, options: { group?: string; stay?: boolean } = {}) {
-    this.popup = null;
-    if (bookmark.server) this.connect(bookmark.server, bookmark.folder, { ...options, name: bookmark.name });
-    else this.newTab(bookmark.folder, { ...options, name: bookmark.name });
+  // ---------- Groups of the lists ----------
+
+  #changeGroups(kind: Kind, groups: Group[]) {
+    this.changeLibrary({ groups: { ...this.library.groups, [kind]: groups } });
   }
-  openAll(folder: Folder) {
-    const all = bookmarksIn(folder.items);
-    if (!all.length) return;
-    const group = this.addGroup(folder.name, folder.color);
-    all.forEach((bookmark, at) => this.openBookmark(bookmark, { group, stay: at > 0 }));
+  /** With an item, it goes in the new group. */
+  async newListGroup(kind: Kind, item?: string) {
+    const name = await ui.askName(t('newGroup'), '', t('create'));
+    if (!name) return;
+    const groups = this.library.groups[kind];
+    const id = work.newId();
+    this.#changeGroups(kind, [...groups, { id, name, color: work.COLORS[groups.length % (work.COLORS.length - 1)], open: true }]);
+    if (item) this.toListGroup(kind, item, id);
   }
-  #folderOptions(except?: string) {
-    const inside = except ? findItem(this.library.bookmarks, except) : null;
+  changeListGroup(kind: Kind, id: string, part: Partial<Group>) {
+    this.#changeGroups(kind, this.library.groups[kind].map((group) => (group.id === id ? { ...group, ...part } : group)));
+  }
+  moveListGroup(kind: Kind, id: string, target: string, after: boolean) {
+    this.#changeGroups(kind, work.moveNextTo(this.library.groups[kind], id, target, after));
+  }
+  removeListGroup(kind: Kind, id: string) {
+    this.changeLibrary(withoutGroup(this.library, kind, id));
+  }
+  /** Where an item can go, for its menu. */
+  groupItems(kind: Kind, item: string, now: string | null): MenuItem[] {
+    const others = this.library.groups[kind].filter((group) => group.id !== now);
     return [
-      { value: '', label: t('topLevel') },
-      ...foldersIn(this.library.bookmarks)
-        .filter(({ folder }) => folder.id !== except && !(inside && isFolder(inside) && findItem(inside.items, folder.id)))
-        .map(({ folder, depth }) => ({ value: folder.id, label: `${'\u2003'.repeat(depth + 1)}${folder.name}` })),
+      ...others.map((group, at) => ({ label: t('moveToGroup', { name: group.name }), color: `var(--group-${group.color})`, divider: at === 0, run: () => this.toListGroup(kind, item, group.id) })),
+      ...(now ? [{ label: t('noGroup'), icon: Ungroup, run: () => this.toListGroup(kind, item, null) }] : []),
+      { label: t('newGroup'), icon: FolderPlus, divider: !others.length && !now, run: () => this.newListGroup(kind, item) },
     ];
   }
-  /** Place of the active pane: the server, with the folder of its files if they are open, or the local folder. */
-  async addBookmark() {
-    const { host, pane } = this;
-    const folder = host ? this.remoteFolder(pane) : (this.folderOf(pane) ?? this.home);
-    const place = folder && work.baseName(folder, host ? '' : this.home);
-    const answer = await ui.ask({
-      title: t('addBookmark'),
-      code: [host?.name, folder && (host ? folder : work.shortPath(folder, this.home))].filter(Boolean).join(':'),
-      fields: [
-        { name: 'name', label: t('name'), value: [host?.name, place].filter(Boolean).join(' ') },
-        { name: 'folder', label: t('folder'), options: this.#folderOptions() },
-      ],
-      action: t('save'),
-    });
-    if (!answer) return;
-    const bookmark: Bookmark = { id: work.newId(), name: answer.name.trim() || place || host!.name, server: host ? (host.target ?? host.name) : null, folder };
-    this.changeLibrary({ bookmarks: addItem(this.library.bookmarks, answer.folder || null, bookmark) });
-    ui.toast(t('saved'));
-  }
-  async newFolder(parent: string | null = null) {
-    const name = await ui.askName(t('newFolder'), '', t('create'));
-    if (!name) return;
-    const color = work.COLORS[foldersIn(this.library.bookmarks).length % (work.COLORS.length - 1)];
-    this.changeLibrary({ bookmarks: addItem(this.library.bookmarks, parent, { id: work.newId(), name, color, open: true, items: [] }) });
-  }
-  async renameBookmark(id: string, name: string) {
-    const next = await ui.askName(t('rename'), name);
-    if (next) this.changeBookmark(id, { name: next });
-  }
-  changeBookmark(id: string, part: Partial<Folder>) {
-    this.changeLibrary({ bookmarks: changeItem(this.library.bookmarks, id, part) });
-  }
-  async moveBookmark(id: string) {
-    const answer = await ui.ask({ title: t('moveTo'), fields: [{ name: 'folder', label: t('folder'), options: this.#folderOptions(id) }], action: t('save') });
-    if (answer) this.dropBookmark(id, answer.folder || null, 'inside');
-  }
-  dropBookmark(id: string, target: string | null, where: 'before' | 'after' | 'inside') {
-    const { bookmarks } = this.library;
-    this.changeLibrary({ bookmarks: where === 'inside' || !target ? moveInto(bookmarks, id, target) : moveBeside(bookmarks, id, target, where === 'after') });
-  }
-  async removeBookmark(id: string) {
-    const item = findItem(this.library.bookmarks, id);
-    if (!item) return;
-    if (isFolder(item) && item.items.length) {
-      const sure = await ui.ask({ title: t('deleteTitle', { name: item.name }), text: t('deleteFolder'), action: t('remove'), danger: true });
-      if (!sure) return;
-    }
-    this.changeLibrary({ bookmarks: withoutItem(this.library.bookmarks, id) });
+  toListGroup(kind: Kind, item: string, group: string | null) {
+    this.changeLibrary(setGroup(this.library, kind, item, group));
+    if (group) this.changeListGroup(kind, group, { open: true });
   }
 
   // ---------- Backup ----------
@@ -515,7 +490,7 @@ class App {
     const library = readLibrary(from);
     const answer = await ui.ask({
       title: t('importAsk'),
-      text: `${t('importCount', { bookmarks: bookmarksIn(library.bookmarks).length, favorites: library.favorites.length })} ${t('importReplace')}`,
+      text: `${t('importCount', { favorites: library.favorites.length, groups: library.groups.favorites.length + library.groups.servers.length })} ${t('importReplace')}`,
       action: t('combine'),
       other: t('replace'),
     });
@@ -589,7 +564,6 @@ class App {
       'new-tab': () => this.newTab(),
       'split-right': () => this.split('row'),
       'split-down': () => this.split('column'),
-      'add-bookmark': () => this.addBookmark(),
       close: () => this.#close(),
       find: () => {
         this.finding = true;

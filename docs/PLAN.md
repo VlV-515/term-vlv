@@ -1,6 +1,6 @@
 # Term vlv: plan de v0.1.0
 
-Terminal para macOS con pestañas verticales, marcadores, favoritos, historial y
+Terminal para macOS con pestañas verticales, favoritos, historial y
 administrador de archivos por SSH. Parte de la familia `vlv`.
 
 **Estado:** v0.1.0 completa. Referencia visual: [demo](demo/index.html).
@@ -23,16 +23,16 @@ Cada etapa termina con pruebas y al menos un commit.
 | 1. Base ✓ | Proyecto, logo, tokens, idiomas, menú, `package-app.sh` y Acerca de |
 | 2. Terminal ✓ | Sesiones, integración con zsh, buscar, enlaces, pegado seguro y temas Ayu |
 | 3. Pestañas ✓ | Panel izquierdo, orden, grupos, paneles divididos, tamaños ajustables, restaurar sesión y avisos |
-| 4. Biblioteca ✓ | Ventanas pequeñas de marcadores, favoritos, historial y servidores: marcadores con carpetas, favoritos con variables, historial, importación de zsh y paleta `⌘K` |
+| 4. Biblioteca ✓ | Ventanas pequeñas de favoritos, historial y servidores: grupos, favoritos con variables, historial, importación de zsh y paleta `⌘K` |
 | 5. SSH y archivos ✓ | Servidores, detección, administrador remoto y local, operaciones, transferencias y marca de producción |
-| 6. Respaldo ✓ | Exportar e importar favoritos, marcadores y ajustes. Última función de v0.1.0 |
+| 6. Respaldo ✓ | Exportar e importar favoritos, grupos y ajustes. Última función de v0.1.0 |
 | 7. Cierre ✓ | README, `docs/`, guía para agentes, reglas y skill del proyecto |
 
 ## Pestañas y ventanas pequeñas
 
 - El panel izquierdo es solo para pestañas. Aparece con dos o más y se oculta con `⌘B`.
   Si la persona lo oculta, sigue oculto hasta que lo vuelva a mostrar.
-- Marcadores, favoritos, historial y servidores son iconos fijos en la barra superior. Cada
+- Favoritos, historial y servidores son iconos fijos en la barra superior. Cada
   uno abre una ventana pequeña junto a las pestañas, sin taparlas.
 - Pestañas y grupos cambian de orden arrastrando. Las pestañas también con el menú o el teclado.
 - El panel, el área de archivos y sus dos columnas cambian de tamaño. Doble clic restablece.
@@ -58,8 +58,7 @@ respuesta no siempre es posible: se usan la campana de la terminal, los avisos `
 | Acción | Atajo |
 | --- | --- |
 | Mostrar u ocultar pestañas | `⌘B` |
-| Marcadores, favoritos, historial, servidores | `⇧⌘B`, `⇧⌘F`, `⇧⌘H`, `⇧⌘S` |
-| Agregar marcador | `⌥⌘B` |
+| Favoritos, historial, servidores | `⇧⌘F`, `⇧⌘H`, `⇧⌘S` |
 | Archivos | `⇧⌘E` |
 | Paleta, buscar en la terminal | `⌘K`, `⌘F` |
 | Nueva pestaña, cerrar | `⌘T`, `⌘W` |
@@ -68,15 +67,15 @@ respuesta no siempre es posible: se usan la campana de la terminal, los avisos `
 | Dividir a la derecha, abajo | `⌘D`, `⇧⌘D` |
 | Ajustes | `⌘,` |
 
-## Marcadores
+## Grupos
 
-Funcionan como los favoritos de un navegador: carpetas dentro de carpetas para agrupar
-por proyecto. Cada marcador apunta a una carpeta del Mac, un servidor o una carpeta de un
-servidor. Se ordenan arrastrando o desde el menú. **Abrir todo** crea un grupo de pestañas.
+Favoritos y servidores se clasifican en grupos con nombre y color, separados para cada lista.
+Se ordenan arrastrando o desde el menú. **Abrir todo** conecta los servidores de un grupo.
+Los marcadores con carpetas de la demo se quitaron después de usar la app: no hacían falta.
 
 ## Respaldo
 
-Un archivo con favoritos, marcadores y ajustes. No incluye historial, contraseñas ni llaves.
+Un archivo con favoritos, grupos y ajustes. No incluye historial, contraseñas ni llaves.
 Al importar se elige combinar o reemplazar.
 
 ## Después de v0.1.0

@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const VERSION: u64 = 1;
-/// `session`: tabs and their layout. `library`: bookmarks, favorites and servers.
+/// `session`: tabs and their layout. `library`: favorites, groups and marked servers.
 const NAMES: [&str; 3] = ["settings", "session", "library"];
 
 pub struct Store {

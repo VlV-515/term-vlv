@@ -15,12 +15,10 @@ export interface Shortcut {
 export const SHORTCUTS: Shortcut[] = [
   { id: 'palette', label: 'palette', keys: '⌘K', code: 'KeyK' },
   { id: 'tabs', label: 'toggleTabs', keys: '⌘B', code: 'KeyB' },
-  { id: 'bookmarks', label: 'bookmarks', keys: '⇧⌘B', code: 'KeyB', shift: true },
   { id: 'favorites', label: 'favorites', keys: '⇧⌘F', code: 'KeyF', shift: true },
   { id: 'history', label: 'history', keys: '⇧⌘H', code: 'KeyH', shift: true },
   { id: 'servers', label: 'servers', keys: '⇧⌘S', code: 'KeyS', shift: true },
   { id: 'files', label: 'files', keys: '⇧⌘E', code: 'KeyE', shift: true },
-  { id: 'add-bookmark', label: 'addBookmark', keys: '⌥⌘B', code: 'KeyB', alt: true },
   { id: 'new-tab', label: 'newTab', keys: '⌘T', code: 'KeyT' },
   { id: 'close', label: 'close', keys: '⌘W', code: 'KeyW' },
   { id: 'next-tab', label: 'nextTab', keys: '⇧⌘]', code: 'BracketRight', shift: true },

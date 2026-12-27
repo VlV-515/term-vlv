@@ -16,7 +16,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 npm run test:app
 ```
 
-- `npm test`: tabs, panes, bookmarks, favorites, paste, files, texts in both languages, and that the menu has the same shortcuts as the interface.
+- `npm test`: tabs, panes, favorites, groups, paste, files, texts in both languages, and that the menu has the same shortcuts as the interface.
 - `cargo test`: real shells, and an `sshd` that only listens in `127.0.0.1` with a temporary key. It never reads `~/.ssh`.
 - `npm run test:app`: opens the real window with a temporary home, drives it through [`tests/app.js`](../tests/app.js), and closes it. It takes less than a minute.
 

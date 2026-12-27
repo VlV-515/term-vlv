@@ -34,7 +34,7 @@
       label: app.titleOf(tab),
       over: (id, at) => {
         if (isGroup(id) || id === 'loose') return { id, where: 'inside' };
-        // Files and bookmarks can also be under the pointer.
+        // Files can also be under the pointer.
         const isTab = id !== tab.id && app.tabs.some((other) => other.id === id);
         return isTab ? { id, where: at < 0.5 ? 'before' : 'after' } : null;
       },

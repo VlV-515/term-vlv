@@ -45,7 +45,7 @@ test('the menu of macOS and the interface have the same shortcuts', () => {
     .map(([, id, keys]) => [id, keys.split('+').map((key) => names[key] ?? key).join('')]);
   const sorted = (keys: string) => [...keys].sort().join('');
   expect(Object.fromEntries(ofMenu.map(([id, keys]) => [id, sorted(keys)]))).toEqual(Object.fromEntries(SHORTCUTS.map(({ id, keys }) => [id, sorted(keys)])));
-  expect(shortcutOf({ metaKey: true, ctrlKey: false, shiftKey: true, altKey: false, code: 'KeyB' })).toBe('bookmarks');
+  expect(shortcutOf({ metaKey: true, ctrlKey: false, shiftKey: true, altKey: false, code: 'KeyF' })).toBe('favorites');
   expect(shortcutOf({ metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, code: 'Digit3' })).toBe('tab-3');
   expect(shortcutOf({ metaKey: false, ctrlKey: true, shiftKey: false, altKey: false, code: 'KeyB' })).toBeNull();
 });

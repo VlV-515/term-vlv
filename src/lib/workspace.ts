@@ -142,8 +142,6 @@ export function connectCommand(server: string, folder?: string | null): string {
   const name = server.startsWith('-') ? `-- ${quote(server)}` : quote(server);
   return folder ? `ssh -t ${name} ${quote(`cd ${quote(folder)} && exec "$SHELL" -l`)}` : `ssh ${name}`;
 }
-/** Name of a server saved as `name`, `user@name` or `ssh://user@name:port`. */
-export const serverName = (server: string) => server.replace(/^ssh:\/\/(.*?)(:\d+)?$/, '$1').replace(/^.*@/, '');
 /** Tells servers apart, also with the same name. Rust makes the same text. */
 export const hostKey = (host: Host) => `${host.name} ${host.user}@${host.address}`;
 
@@ -164,13 +162,16 @@ function readLayout(saved: unknown, seen: Set<string>): Layout | null {
   return { direction: from.direction, ratio, first, second };
 }
 
+export function readGroups(saved: unknown): Group[] {
+  return (Array.isArray(saved) ? saved.map(record) : [])
+    .filter((g) => text(g.id) && text(g.name))
+    .map((g): Group => ({ id: g.id as string, name: g.name as string, color: isColor(g.color) ? g.color : 'blue', open: g.open !== false }));
+}
 /** Leaves out whatever is damaged. Without any tab, there is nothing to restore. */
 export function readSession(saved: unknown): Session | null {
   const from = record(saved);
   const list = (value: unknown) => (Array.isArray(value) ? value.map(record) : []);
-  const groups = list(from.groups)
-    .filter((g) => text(g.id) && text(g.name))
-    .map((g): Group => ({ id: g.id as string, name: g.name as string, color: isColor(g.color) ? g.color : 'blue', open: g.open !== false }));
+  const groups = readGroups(from.groups);
   const seen = new Set<string>();
   const tabs = list(from.tabs).flatMap((saved): Tab[] => {
     const layout = readLayout(saved.layout, seen);

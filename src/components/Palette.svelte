@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { Bookmark, History, Server, SquareTerminal, Star, Zap } from '@lucide/svelte';
+  import { History, Server, SquareTerminal, Star, Zap } from '@lucide/svelte';
   import type { Component } from 'svelte';
   import { api } from '../lib/api';
   import { app } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
-  import { bookmarksIn } from '../lib/library';
   import { SHORTCUTS } from '../lib/shortcuts';
   import type { HistoryEntry } from '../lib/types';
   import Modal from './Modal.svelte';
@@ -28,7 +27,6 @@
 
   const fixed = $derived<Result[]>([
     ...app.order.map((tab) => ({ icon: SquareTerminal, kind: t('tabs'), text: app.titleOf(tab), note: app.subtitleOf(tab), run: () => app.goTo(tab.id) })),
-    ...bookmarksIn(app.library.bookmarks).map((bookmark) => ({ icon: Bookmark, kind: t('bookmarks'), text: bookmark.name, note: [bookmark.server, bookmark.folder].filter(Boolean).join(':'), run: () => app.openBookmark(bookmark) })),
     ...app.library.favorites.map((favorite) => ({ icon: Star, kind: t('favorites'), text: favorite.name, note: favorite.command, run: () => app.useFavorite(favorite, false) })),
     ...app.servers.map((server) => ({ icon: Server, kind: t('servers'), text: server.name, note: server.address, run: () => app.connect(server.name) })),
     ...SHORTCUTS.filter(({ id }) => id !== 'palette').map(({ id, label, keys }) => ({ icon: Zap, kind: t('action'), text: t(label), note: keys, run: () => app.run(id) })),

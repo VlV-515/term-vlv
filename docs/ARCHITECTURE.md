@@ -59,7 +59,7 @@ ssh ── socket ── connection.rs ── files.rs ── files.svelte.ts �
 | --- | --- |
 | `settings.json` | Language, theme and preferences |
 | `session.json` | Tabs, groups, panes, folders and sizes |
-| `library.json` | Bookmarks, favorites and production marks |
+| `library.json` | Favorites, groups and production marks |
 | `history.jsonl` | One command per line |
 
 `TERM_VLV_DATA_DIR` uses another folder.

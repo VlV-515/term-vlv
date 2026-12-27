@@ -3,13 +3,12 @@
   import { onMount } from 'svelte';
   import { app, type Popup } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
-  import Bookmarks from './Bookmarks.svelte';
   import Favorites from './Favorites.svelte';
   import HistoryList from './HistoryList.svelte';
   import Servers from './Servers.svelte';
 
   let { popup, left }: { popup: Popup; left: number } = $props();
-  const CONTENT = { bookmarks: Bookmarks, favorites: Favorites, history: HistoryList, servers: Servers };
+  const CONTENT = { favorites: Favorites, history: HistoryList, servers: Servers };
   const Content = $derived(CONTENT[popup]);
   let box: HTMLElement;
   const close = () => app.toggle(popup);
@@ -52,7 +51,7 @@
   .quick:focus { outline: none; }
   .head { display: flex; align-items: center; min-height: 40px; padding: 6px 8px 2px 14px; }
   h2 { font-size: 13px; color: var(--strong); }
-  /* Shared by the four contents. */
+  /* Shared by the three contents. */
   .quick :global(.tools) { display: grid; gap: 7px; padding: 2px 10px 8px; }
   .quick :global(.list) { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 8px; }
   .quick :global(.note) { padding: 7px 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }

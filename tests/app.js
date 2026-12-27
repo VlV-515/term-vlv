@@ -105,7 +105,7 @@
       await until('no sign', () => !document.querySelector('.tab.notice'));
     });
     await check('the shortcuts of the menu reach the interface', async () => {
-      const [shift, option, command] = [1 << 17, 1 << 19, 1 << 20];
+      const [shift, command] = [1 << 17, 1 << 20];
       const press = async (key, code, flags = 0) => equal([key, flags, await invoke('press_key', { code, flags: flags | command })], [key, flags, true]);
       const count = app.tabs.length;
       await press('t', 17);
@@ -118,7 +118,7 @@
       await until('one pane', () => typeof app.tab.layout === 'string');
       await press('w', 13);
       await until('the tab closed', () => app.tabs.length === count);
-      for (const [key, code, popup] of [['b', 11, 'bookmarks'], ['f', 3, 'favorites'], ['h', 4, 'history'], ['s', 1, 'servers']]) {
+      for (const [key, code, popup] of [['f', 3, 'favorites'], ['h', 4, 'history'], ['s', 1, 'servers']]) {
         await press(key, code, shift);
         await until(popup, () => app.popup === popup && document.querySelector('.quick'));
       }
@@ -134,8 +134,6 @@
       await until('the settings', () => app.section);
       await press('w', 13);
       await until('no settings', () => !app.section);
-      await press('b', 11, option);
-      equal((await answer(null)).fields.length, 2);
       app.panel = null;
     });
     await check('running a command does not join what was half written', async () => {
@@ -223,6 +221,15 @@
     await check('the servers of the configuration are listed', async () => {
       await app.loadServers();
       equal(app.servers.map((x) => x.name), ['box']);
+      void app.newListGroup('servers', 'box');
+      await answer({ name: 'Work' });
+      await until('the group', () => app.library.serverGroup.box);
+      void app.newListGroup('favorites');
+      await answer({ name: 'Daily' });
+      await until('the other group', () => app.library.groups.favorites.length === 1);
+      app.popup = 'servers';
+      await until('the server in its group', () => document.querySelector('.quick .inside')?.textContent.includes('box'));
+      app.popup = null;
     });
     await check('ssh asks for the passphrase once and the server is known', async () => {
       app.newTab(null, { run: `ssh -t -F ${CONFIG} box 'cd ${REMOTE} && HOME=${REMOTE} exec /bin/sh -i'` });
@@ -278,7 +285,7 @@
     await check('library and settings are saved', async () => {
       const group = app.addGroup('Project', 'green');
       app.toGroup(app.activeId, group);
-      app.changeLibrary({ favorites: [{ id: 'f', name: 'List', command: 'ls' }], production: ['box'] });
+      app.changeLibrary({ favorites: [{ id: 'f', name: 'List', command: 'ls', group: app.library.groups.favorites[0].id }], production: ['box'] });
       app.change({ language: 'es', fontSize: 15 });
       await until('the language', () => document.querySelector('aside h2').textContent === 'Pestañas');
       await pause(900);
@@ -292,6 +299,9 @@
       equal(app.groups.map((x) => x.name), ['Project']);
       equal(app.settings.language, 'es');
       equal(app.isProduction({ name: 'box' }), true);
+      const { groups, serverGroup, favorites } = app.library;
+      equal([groups.servers[0].name, groups.favorites[0].name], ['Work', 'Daily']);
+      equal([serverGroup.box, favorites[0].group], [groups.servers[0].id, groups.favorites[0].id]);
       app.goTo(app.order.at(-1).id);
       app.goTo(app.tabs[0].id);
       await until('its folder', () => app.status[app.pane]?.cwd.endsWith('/work'));

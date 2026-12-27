@@ -2,7 +2,7 @@
 
 - Always use the local `caveman` skill in `ultra` mode for this project.
 
-A terminal for macOS with vertical tabs, bookmarks, history and files over SSH. Tauri 2, Rust, Svelte 5 and xterm.js. Part of the `vlv` family: same Ayu colors, same calm.
+A terminal for macOS with vertical tabs, favorites, history and files over SSH. Tauri 2, Rust, Svelte 5 and xterm.js. Part of the `vlv` family: same Ayu colors, same calm.
 
 ## Start here
 

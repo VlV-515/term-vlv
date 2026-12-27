@@ -39,9 +39,9 @@ No account, no telemetry and no cloud. It is your shell, with everything you nee
 
 - **Tabs that call you.** A tab glows green when its command ends, red if it failed, and amber when it waits for an answer.
 - **The files of your servers, one click away.** Browse, copy, move, rename, preview and drag between your Mac and the server, over the session you already have.
-- **Bookmarks like those of a browser.** Folders and servers grouped by project. Open a whole project in one group of tabs.
-- **Commands you do not have to remember.** Favorites with parts that change, such as `tail -f {{file}}`, and a history that also knows where each command ran.
-- **Everything with `⌘K`.** Tabs, bookmarks, favorites, servers, history and actions in one search.
+- **Servers in order.** The ones in your `~/.ssh/config`, grouped as you like. Open a whole group at once, each server in its tab.
+- **Commands you do not have to remember.** Favorites in groups, with parts that change, such as `tail -f {{file}}`, and a history that also knows where each command ran.
+- **Everything with `⌘K`.** Tabs, favorites, servers, history and actions in one search.
 - **Careful by default.** It asks before pasting several lines, before closing something that is running, and before running a saved command in a server you marked as production.
 - **Your way.** Split panes, groups, dark and light Ayu themes, 🇺🇸 English and 🇲🇽 Español.
 
@@ -70,8 +70,7 @@ Move it to `/Applications` to keep it. The app is signed locally, not notarized 
 | Next and previous pane | `⌘]`, `⌘[` |
 | Show or hide the tabs | `⌘B` |
 | Files | `⇧⌘E` |
-| Bookmarks, favorites, history, servers | `⇧⌘B`, `⇧⌘F`, `⇧⌘H`, `⇧⌘S` |
-| Bookmark this location | `⌥⌘B` |
+| Favorites, history, servers | `⇧⌘F`, `⇧⌘H`, `⇧⌘S` |
 | Find in the terminal, clear it | `⌘F`, `⌥⌘K` |
 | Text size | `⌘=`, `⌘-`, `⌘0` |
 | Settings | `⌘,` |
