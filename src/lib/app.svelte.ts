@@ -1,9 +1,9 @@
 /** Shared state of the window and every action. Components read it and call it. */
-import { FolderPlus, Ungroup } from '@lucide/svelte';
+import { ArrowDown, ArrowUp, FolderPlus, Ungroup } from '@lucide/svelte';
 import { api } from './api';
 import { duration } from './format';
 import { language, t } from './i18n.svelte';
-import { combine, emptyLibrary, fill, holes, readLibrary, renameServer, setGroup, withoutGroup, type Favorite, type Kind, type Library } from './library';
+import { combine, emptyLibrary, fill, holes, moveItem, readLibrary, renameServer, setGroup, sortServers, withoutGroup, type Favorite, type Kind, type Library } from './library';
 import { clamp, defaults, FONT, readSettings, record, type Settings } from './settings';
 import { terminals, type Options } from './terminals';
 import type { Document, Host, Server, Status, TerminalEvent } from './types';
@@ -39,7 +39,9 @@ class App {
   /** Of the panes the person has not seen since something happened. */
   notices = $state.raw<Record<string, Notice>>({});
   flash = $state.raw<{ pane: string; kind: Notice['kind'] } | null>(null);
-  servers = $state.raw<Server[]>([]);
+  #servers = $state.raw<Server[]>([]);
+  /** Those of the configuration, in the order of the person. */
+  servers = $derived(sortServers(this.#servers, this.library.serverOrder));
 
   section = $state<Section | null>(null);
   popup = $state<Popup | null>(null);
@@ -410,17 +412,11 @@ class App {
   removeFavorite(id: string) {
     this.changeLibrary({ favorites: this.library.favorites.filter((x) => x.id !== id) });
   }
-  /** Beside another, in its group. */
-  moveFavorite(id: string, target: string, after: boolean) {
-    const group = this.library.favorites.find((x) => x.id === target)?.group ?? null;
-    const { favorites } = setGroup(this.library, 'favorites', id, group);
-    this.changeLibrary({ favorites: work.moveNextTo(favorites, id, target, after) });
-  }
 
   // ---------- Servers ----------
 
   async loadServers() {
-    this.servers = await api.servers().catch((error) => (ui.fail(error), []));
+    this.#servers = await api.servers().catch((error) => (ui.fail(error), []));
   }
   connect(server: string, folder?: string | null, options: { group?: string; name?: string; stay?: boolean } = {}): Tab {
     this.popup = null;
@@ -511,13 +507,29 @@ class App {
   removeListGroup(kind: Kind, id: string) {
     this.changeLibrary(withoutGroup(this.library, kind, id));
   }
+  /** Beside another, in its group. */
+  moveItem(kind: Kind, item: string, target: string, after: boolean) {
+    this.changeLibrary(moveItem(this.library, kind, item, target, after, this.servers.map((x) => x.name)));
+  }
   /** Where an item can go, for its menu. */
-  groupItems(kind: Kind, item: string, now: string | null): MenuItem[] {
+  placeItems(kind: Kind, item: string, now: string | null): MenuItem[] {
+    const mates = kind === 'favorites'
+      ? this.library.favorites.filter((x) => x.group === now).map((x) => x.id)
+      : this.servers.map((x) => x.name).filter((name) => (this.library.serverGroup[name] ?? null) === now);
     const others = this.library.groups[kind].filter((group) => group.id !== now);
     return [
+      ...this.stepItems(mates, item, (target, after) => this.moveItem(kind, item, target, after)),
       ...others.map((group, at) => ({ label: t('moveToGroup', { name: group.name }), color: `var(--group-${group.color})`, divider: at === 0, run: () => this.toListGroup(kind, item, group.id) })),
-      ...(now ? [{ label: t('noGroup'), icon: Ungroup, run: () => this.toListGroup(kind, item, null) }] : []),
+      ...(now ? [{ label: t('noGroup'), icon: Ungroup, divider: !others.length, run: () => this.toListGroup(kind, item, null) }] : []),
       { label: t('newGroup'), icon: FolderPlus, divider: !others.length && !now, run: () => this.newListGroup(kind, item) },
+    ];
+  }
+  /** Up and down, for the menu of something in a list. */
+  stepItems(ids: string[], id: string, move: (target: string, after: boolean) => void): MenuItem[] {
+    const at = ids.indexOf(id);
+    return [
+      { label: t('moveUp'), icon: ArrowUp, divider: true, disabled: at <= 0, run: () => move(ids[at - 1], false) },
+      { label: t('moveDown'), icon: ArrowDown, disabled: at === ids.length - 1, run: () => move(ids[at + 1], true) },
     ];
   }
   toListGroup(kind: Kind, item: string, group: string | null) {

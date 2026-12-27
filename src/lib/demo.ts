@@ -54,6 +54,7 @@ const saved: Record<string, unknown> = {
       servers: [{ id: 'g3', name: 'Work', color: 'orange', open: true }],
     },
     serverGroup: { 'web-1': 'g3', staging: 'g3' },
+    serverOrder: [],
     favorites: [
       { id: 'f1', name: 'Run the tests', command: 'npm test', group: 'g1' },
       { id: 'f2', name: 'Follow a log', command: 'tail -f {{file}} -n {{lines}}', group: 'g2' },

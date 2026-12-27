@@ -249,9 +249,28 @@
       again.answer({ ...fields, name: 'mine' });
       const mine = await until('the server', () => app.servers.find((x) => x.name === 'mine'));
       equal([mine.own, mine.port, app.servers.length, app.library.serverGroup.mine], [true, '2200', 2, group]);
+      const names = () => app.servers.map((x) => x.name).join();
+      equal(names(), 'mine,box');
+      app.popup = 'servers';
+      const rows = await until('both rows', () => {
+        const found = [...document.querySelectorAll('.quick .inside .item')];
+        return found.length === 2 && found;
+      });
+      const point = (element, at) => {
+        const box = element.getBoundingClientRect();
+        return { clientX: box.left + 60, clientY: box.top + box.height * at, button: 0, bubbles: true };
+      };
+      rows[0].dispatchEvent(new PointerEvent('pointerdown', point(rows[0], 0.5)));
+      dispatchEvent(new PointerEvent('pointermove', point(rows[1], 0.9)));
+      dispatchEvent(new PointerEvent('pointerup', point(rows[1], 0.9)));
+      await until('the new order', () => names() === 'box,mine');
+      app.placeItems('servers', 'mine', group)[0].run();
+      equal(names(), 'mine,box');
+      app.popup = null;
       void app.editServer('mine');
       await answer({ ...fields, name: 'mine-2', port: '' });
       const changed = await until('the change', () => app.servers.find((x) => x.name === 'mine-2'));
+      equal(names(), 'mine-2,box');
       equal([changed.port, app.library.serverGroup['mine-2'], 'mine' in app.library.serverGroup], ['', group, false]);
       void app.removeServer('mine-2');
       await answer();

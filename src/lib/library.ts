@@ -1,6 +1,6 @@
 /** Favorite commands, groups and marked servers, without anything of the screen. */
 import { record } from './settings';
-import { newId, readGroups, type Group } from './workspace';
+import { moveNextTo, newId, readGroups, type Group } from './workspace';
 
 export interface Favorite {
   id: string;
@@ -17,10 +17,12 @@ export interface Library {
   groups: Record<Kind, Group[]>;
   /** Group of each server, by its name in `~/.ssh/config`. */
   serverGroup: Record<string, string>;
+  /** Names of the servers, as the person sorted them. */
+  serverOrder: string[];
   /** Servers marked as production. */
   production: string[];
 }
-export const emptyLibrary = (): Library => ({ version: 1, favorites: [], groups: { favorites: [], servers: [] }, serverGroup: {}, production: [] });
+export const emptyLibrary = (): Library => ({ version: 1, favorites: [], groups: { favorites: [], servers: [] }, serverGroup: {}, serverOrder: [], production: [] });
 
 /** Puts a favorite, by its id, or a server, by its name, in a group; `null` takes it out. */
 export function setGroup(library: Library, kind: Kind, id: string, group: string | null): Library {
@@ -28,11 +30,25 @@ export function setGroup(library: Library, kind: Kind, id: string, group: string
   const { [id]: _, ...rest } = library.serverGroup;
   return { ...library, serverGroup: group ? { ...rest, [id]: group } : rest };
 }
-/** A server has another name: its group and its mark go with it. Without a name, it is gone. */
+/** Servers in the order of the person. Those without a place go at the end, as they come. */
+export function sortServers<T extends { name: string }>(servers: T[], order: string[]): T[] {
+  const place = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);
+  return [...servers].sort((a, b) => place(a.name) - place(b.name));
+}
+/** Puts an item beside another, in its group. `servers`: names of all of them, as they are shown. */
+export function moveItem(library: Library, kind: Kind, id: string, target: string, after: boolean, servers: string[]): Library {
+  if (kind === 'servers') {
+    const serverOrder = moveNextTo(servers.map((name) => ({ id: name })), id, target, after).map((x) => x.id);
+    return { ...setGroup(library, kind, id, library.serverGroup[target] ?? null), serverOrder };
+  }
+  const moved = setGroup(library, kind, id, library.favorites.find((x) => x.id === target)?.group ?? null);
+  return { ...moved, favorites: moveNextTo(moved.favorites, id, target, after) };
+}
+/** A server has another name: its place, its group and its mark go with it. Without a name, it is gone. */
 export function renameServer(library: Library, before: string, name: string | null): Library {
   const { [before]: group, ...rest } = library.serverGroup;
-  const production = library.production.flatMap((x) => (x === before ? (name ? [name] : []) : [x]));
-  return { ...library, production, serverGroup: name && group ? { ...rest, [name]: group } : rest };
+  const change = (names: string[]) => names.flatMap((x) => (x === before ? (name ? [name] : []) : [x]));
+  return { ...library, production: change(library.production), serverOrder: change(library.serverOrder), serverGroup: name && group ? { ...rest, [name]: group } : rest };
 }
 /** What was inside stays, without a group. */
 export function withoutGroup(library: Library, kind: Kind, group: string): Library {
@@ -69,6 +85,7 @@ export function readLibrary(saved: unknown): Library {
     }),
     groups,
     serverGroup: Object.fromEntries(Object.entries(record(from.serverGroup)).filter((pair): pair is [string, string] => known('servers', pair[1]))),
+    serverOrder: [...new Set(list(from.serverOrder).filter(text))],
     production: [...new Set(list(from.production).filter(text))],
   };
 }
@@ -94,6 +111,7 @@ export function combine(mine: Library, added: Library): Library {
     favorites: [...mine.favorites, ...added.favorites.filter((f) => !known(f)).map((f) => ({ ...f, id: newId(), group: f.group && ids.get(f.group)! }))],
     groups,
     serverGroup: { ...Object.fromEntries(Object.entries(added.serverGroup).map(([name, id]) => [name, ids.get(id)!])), ...mine.serverGroup },
+    serverOrder: [...new Set([...mine.serverOrder, ...added.serverOrder])],
     production: [...new Set([...mine.production, ...added.production])],
   };
 }

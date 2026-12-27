@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { combine, emptyLibrary, fill, holes, pieces, readLibrary, renameServer, setGroup, withoutGroup, type Library } from './library';
+import { combine, emptyLibrary, fill, holes, moveItem, pieces, readLibrary, renameServer, setGroup, sortServers, withoutGroup, type Library } from './library';
 
 const group = (id: string, name = id) => ({ id, name, color: 'blue' as const, open: true });
 const sample = (): Library => ({
@@ -7,6 +7,7 @@ const sample = (): Library => ({
   favorites: [{ id: 'f', name: 'n', command: 'c', group: 'A' }],
   groups: { favorites: [group('A')], servers: [group('S')] },
   serverGroup: { web: 'S' },
+  serverOrder: ['web', 'pi'],
   production: ['web'],
 });
 
@@ -18,10 +19,21 @@ test('favorites and servers change group, and deleting one keeps its content', (
   expect(left).toEqual({ ...sample(), groups: { favorites: [], servers: [] }, serverGroup: {}, favorites: [{ id: 'f', name: 'n', command: 'c', group: null }] });
 });
 
+test('servers and favorites are sorted, and take the group of the one beside them', () => {
+  const names = (order: string[]) => sortServers([{ name: 'a' }, { name: 'b' }, { name: 'c' }], order).map((x) => x.name);
+  expect(names([])).toEqual(['a', 'b', 'c']);
+  expect(names(['c', 'gone', 'a'])).toEqual(['c', 'a', 'b']);
+  const servers = moveItem(sample(), 'servers', 'new', 'web', false, ['web', 'pi', 'new']);
+  expect([servers.serverOrder, servers.serverGroup]).toEqual([['new', 'web', 'pi'], { web: 'S', new: 'S' }]);
+  expect(moveItem(sample(), 'servers', 'web', 'pi', true, ['web', 'pi'])).toMatchObject({ serverOrder: ['pi', 'web'], serverGroup: {} });
+  const two = { ...sample(), favorites: [...sample().favorites, { id: 'g', name: 'm', command: 'd', group: null }] };
+  expect(moveItem(two, 'favorites', 'g', 'f', false, []).favorites.map((x) => [x.id, x.group])).toEqual([['g', 'A'], ['f', 'A']]);
+});
+
 test('a server takes its group and its mark to its new name', () => {
-  expect(renameServer(sample(), 'web', 'shop')).toEqual({ ...sample(), serverGroup: { shop: 'S' }, production: ['shop'] });
-  expect(renameServer(sample(), 'web', null)).toEqual({ ...sample(), serverGroup: {}, production: [] });
-  expect(renameServer(sample(), 'pi', 'other')).toEqual(sample());
+  expect(renameServer(sample(), 'web', 'shop')).toEqual({ ...sample(), serverGroup: { shop: 'S' }, serverOrder: ['shop', 'pi'], production: ['shop'] });
+  expect(renameServer(sample(), 'web', null)).toEqual({ ...sample(), serverGroup: {}, serverOrder: ['pi'], production: [] });
+  expect(renameServer(sample(), 'none', 'other')).toEqual(sample());
 });
 
 test('favorites have parts that change', () => {
@@ -58,6 +70,7 @@ test('combining a backup joins groups and repeats nothing', () => {
     favorites: [{ id: 'f', name: 'other', command: 'c', group: 'X' }, { id: 'h', name: 'new', command: 'd', group: 'Y' }],
     groups: { favorites: [group('X', 'A'), group('Y', 'B')], servers: [group('Z', 'Home')] },
     serverGroup: { web: 'Z', pi: 'Z' },
+    serverOrder: ['nas', 'web'],
     production: ['pi'],
   };
   const all = combine(sample(), added);
@@ -65,5 +78,6 @@ test('combining a backup joins groups and repeats nothing', () => {
   expect(all.favorites.map((x) => x.group)).toEqual(['A', 'A', all.groups.favorites[1].id]);
   expect(new Set(all.favorites.map((x) => x.id)).size).toBe(3);
   expect(all.serverGroup).toEqual({ web: 'S', pi: all.groups.servers[1].id });
+  expect(all.serverOrder).toEqual(['web', 'pi', 'nas']);
   expect(all.production).toEqual(['web', 'pi']);
 });

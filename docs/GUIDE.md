@@ -32,7 +32,7 @@ Click a favorite to write it in the terminal, or press ▶ to run it. Write `{{n
 docker logs -f {{container}} --tail {{lines}}
 ```
 
-Put them in groups to keep them sorted: create one with the folder button, and drag favorites into it or use their menu. Drag groups to sort them, and right-click one to rename it or change its color. Deleting a group keeps what it has.
+Put them in groups to keep them sorted: create one with the folder button, and drag favorites into it or use their menu. Drag favorites and groups to sort them, or use **Move up** and **Move down** in their menu. Right-click a group to rename it or change its color. Deleting a group keeps what it has.
 
 ## History
 
@@ -50,7 +50,7 @@ Mark the important ones as **Production**: their terminal turns red, and running
 
 What you type yourself never asks.
 
-Servers have groups too, separate from those of favorites. **Open all in a tab group**, in the menu of a group, connects to every server in it. Each one asks for its password when you visit its tab, not all at once. Groups do not change the configuration of SSH.
+Servers have groups too, separate from those of favorites. **Open all in a tab group**, in the menu of a group, connects to every server in it. Each one asks for its password when you visit its tab, not all at once. They are sorted in the same way. Groups and order do not change the configuration of SSH.
 
 ## Files
 
