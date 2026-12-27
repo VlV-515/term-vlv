@@ -1,4 +1,7 @@
 {
   "version": "0.0.1",
-  "configurations": [{ "name": "demo", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "1460", "--bind", "127.0.0.1", "--directory", "docs/demo"], "port": 1460 }]
+  "configurations": [
+    { "name": "interface", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 1460 },
+    { "name": "demo", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "1461", "--bind", "127.0.0.1", "--directory", "docs/demo"], "port": 1461 }
+  ]
 }

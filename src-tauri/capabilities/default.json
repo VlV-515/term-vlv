@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Main window",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "https://github.com/VlV-515" },
+        { "url": "https://github.com/VlV-515/term-vlv" },
+        { "url": "https://github.com/VlV-515/term-vlv/**" },
+        { "url": "https://sourceforge.net/projects/term-vlv/*" }
+      ]
+    }
+  ]
+}
