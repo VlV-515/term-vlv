@@ -1,1 +1,2 @@
 - Always use the local `caveman` skill in `ultra` mode for this project.
+- Read `AGENTS.md` before changing anything: rules, map of the docs and checks.

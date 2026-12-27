@@ -177,7 +177,7 @@
   nav { flex: 1; display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; margin-left: 4px; }
   nav::-webkit-scrollbar { display: none; }
   nav button { padding: 2px 4px; white-space: nowrap; flex: none; }
-  nav i { font-style: normal; color: var(--muted); }
+  nav i { flex: none; font-style: normal; color: var(--muted); }
   .files { flex: 1; min-height: 0; overflow: auto; padding: 0 6px 14px; }
   .files:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--accent); }
   .line { display: grid; grid-template-columns: minmax(0, 1fr) 66px 100px 82px; gap: 8px; align-items: center; height: 28px; padding: 0 8px; border-radius: 6px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; content-visibility: auto; contain-intrinsic-height: 28px; }
@@ -195,6 +195,7 @@
   .empty { display: grid; justify-items: center; gap: 10px; padding: 26px 14px; text-align: center; color: var(--muted); }
   .bottom { border-top: 1px solid var(--line); background: var(--panel); font-size: 12px; color: var(--muted); padding-left: 12px; }
   .bottom button.row { white-space: nowrap; }
+  @container (max-width: 240px) { .tools .icon:nth-child(n + 4) { display: none; } }
   @container (max-width: 450px) { .line { grid-template-columns: minmax(0, 1fr) 66px 100px; } .line > :nth-child(4) { display: none; } }
   @container (max-width: 310px) { .line { grid-template-columns: minmax(0, 1fr) 62px; } .line > :nth-child(3) { display: none; } }
 </style>

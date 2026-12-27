@@ -1,0 +1,41 @@
+# Testing and packaging
+
+```sh
+npm ci
+npm run dev        # the interface in a browser, with sample data
+npm run app        # the real app, in development
+```
+
+## Checks
+
+```sh
+npm run check
+npm test
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path src-tauri/Cargo.toml
+npm run test:app
+```
+
+- `npm test`: tabs, panes, bookmarks, favorites, paste, files, texts in both languages, and that the menu has the same shortcuts as the interface.
+- `cargo test`: real shells, and an `sshd` that only listens in `127.0.0.1` with a temporary key. It never reads `~/.ssh`.
+- `npm run test:app`: opens the real window with a temporary home, drives it through [`tests/app.js`](../tests/app.js), and closes it. It takes less than a minute.
+
+The last one uses two things that only debug builds have: `TERM_VLV_SCRIPT` runs a file in the window, and `window.termVlv` has the state.
+
+## By hand
+
+Nothing of this is covered by the tests:
+
+- The windows of macOS to save and open a backup.
+- Clicking a notification, and the number in the Dock.
+- Dropping files from Finder.
+- A server with a second factor, `ProxyJump` or a slow network.
+
+## Package
+
+```sh
+./scripts/package-app.sh
+open "dist/Term vlv.app"
+```
+
+It is signed locally. With an Apple developer account, set `CODESIGN_IDENTITY`. `./scripts/generate-icons.sh` creates the icons again from `src-tauri/icons/icon.svg`.

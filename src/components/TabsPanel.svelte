@@ -129,7 +129,7 @@
   .spin { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: turn 1s linear infinite; }
   @keyframes turn { to { transform: rotate(1turn); } }
   .notice { background: color-mix(in srgb, var(--tone) 16%, transparent); animation: glow 1.5s ease-in-out infinite; }
-  .notice .sign, .notice .sub { color: var(--tone); }
+  .notice .sign, .notice .sub { color: var(--tone-ink, var(--tone)); }
   .notice .sub { font-weight: 500; }
   @keyframes glow {
     0%, 100% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent); }

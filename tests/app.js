@@ -40,7 +40,8 @@
     return question;
   };
 
-  // The person can be in another app while this runs.
+  // The person can use another app while this runs.
+  for (const type of ['blur', 'focus']) addEventListener(type, (event) => event.stopImmediatePropagation(), true);
   app.setFocused(true);
   if (PHASE === 1) {
     await check('a shell opens and answers', async () => {
@@ -102,6 +103,40 @@
       await sign('done');
       app.setFocused(true);
       await until('no sign', () => !document.querySelector('.tab.notice'));
+    });
+    await check('the shortcuts of the menu reach the interface', async () => {
+      const [shift, option, command] = [1 << 17, 1 << 19, 1 << 20];
+      const press = async (key, code, flags = 0) => equal([key, flags, await invoke('press_key', { code, flags: flags | command })], [key, flags, true]);
+      const count = app.tabs.length;
+      await press('t', 17);
+      await until('a tab', () => app.tabs.length === count + 1);
+      await idle();
+      await press('d', 2);
+      await until('two panes', () => typeof app.tab.layout !== 'string');
+      await idle();
+      await press('w', 13);
+      await until('one pane', () => typeof app.tab.layout === 'string');
+      await press('w', 13);
+      await until('the tab closed', () => app.tabs.length === count);
+      for (const [key, code, popup] of [['b', 11, 'bookmarks'], ['f', 3, 'favorites'], ['h', 4, 'history'], ['s', 1, 'servers']]) {
+        await press(key, code, shift);
+        await until(popup, () => app.popup === popup && document.querySelector('.quick'));
+      }
+      await press('w', 13);
+      await until('no window', () => !app.popup);
+      await press('b', 11);
+      await until('no tabs', () => !app.panelShown);
+      await press('b', 11);
+      await press('k', 40);
+      await until('the palette', () => app.palette);
+      await press('k', 40);
+      await press(',', 43);
+      await until('the settings', () => app.section);
+      await press('w', 13);
+      await until('no settings', () => !app.section);
+      await press('b', 11, option);
+      equal((await answer(null)).fields.length, 2);
+      app.panel = null;
     });
     await check('a lot of output does not stop the window', async () => {
       const started = Date.now();

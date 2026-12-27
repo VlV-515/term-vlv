@@ -83,6 +83,8 @@ pub fn run() {
             commands::export_backup,
             commands::import_backup,
             menu::set_menu_language,
+            #[cfg(debug_assertions)]
+            press_key,
         ])
         .build(tauri::generate_context!())
         .expect("failed to start the app");
@@ -100,6 +102,41 @@ fn remember(history: &History, event: &Event) {
     if let Err(error) = history.add(entry) {
         eprintln!("history: {error}");
     }
+}
+
+/// Only in debug builds: presses a key on the native menu, as macOS does with the keyboard of
+/// the person. Returns whether some item took it.
+#[cfg(debug_assertions)]
+#[tauri::command]
+fn press_key(code: u16, flags: u64) -> bool {
+    use objc2::{class, msg_send, rc::Retained, runtime::AnyObject};
+    use std::ffi::c_void;
+    #[link(name = "ApplicationServices", kind = "framework")]
+    unsafe extern "C" {
+        fn CGEventCreateKeyboardEvent(source: *const c_void, code: u16, down: bool) -> *mut c_void;
+        fn CGEventSetFlags(event: *mut c_void, flags: u64);
+        fn CFRelease(value: *const c_void);
+    }
+    // SAFETY: synchronous commands run in the main thread, and the event is only posted here.
+    unsafe {
+        let source = CGEventCreateKeyboardEvent(std::ptr::null(), code, true);
+        CGEventSetFlags(source, flags);
+        let event: Option<Retained<AnyObject>> = msg_send![class!(NSEvent), eventWithCGEvent: source.cast::<CGEvent>()];
+        CFRelease(source);
+        let app: Retained<AnyObject> = msg_send![class!(NSApplication), sharedApplication];
+        let menu: Retained<AnyObject> = msg_send![&*app, mainMenu];
+        event.is_some_and(|event| msg_send![&*menu, performKeyEquivalent: &*event])
+    }
+}
+
+/// Objective-C checks the name of the type.
+#[cfg(debug_assertions)]
+#[repr(C)]
+struct CGEvent([u8; 0]);
+#[cfg(debug_assertions)]
+// SAFETY: an opaque type of CoreGraphics.
+unsafe impl objc2::RefEncode for CGEvent {
+    const ENCODING_REF: objc2::Encoding = objc2::Encoding::Pointer(&objc2::Encoding::Struct("__CGEvent", &[]));
 }
 
 /// Only in debug builds: runs a script in the window, to test the real app. See `docs/TESTING.md`.

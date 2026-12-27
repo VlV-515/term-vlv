@@ -3,7 +3,7 @@
 Terminal para macOS con pestañas verticales, marcadores, favoritos, historial y
 administrador de archivos por SSH. Parte de la familia `vlv`.
 
-**Estado:** etapas 0 y 1 terminadas. Sigue la etapa 2. Referencia visual: [demo](demo/index.html).
+**Estado:** v0.1.0 completa. Referencia visual: [demo](demo/index.html).
 
 ## Base técnica
 
@@ -21,12 +21,12 @@ Cada etapa termina con pruebas y al menos un commit.
 | --- | --- |
 | 0. Prueba de SSH ✓ | El administrador reutiliza la conexión abierta sin pedir otra vez la contraseña. Ver [SSH](SSH.md) |
 | 1. Base ✓ | Proyecto, logo, tokens, idiomas, menú, `package-app.sh` y Acerca de |
-| 2. Terminal | Sesiones, integración con zsh, buscar, enlaces, pegado seguro y temas Ayu |
-| 3. Pestañas | Panel izquierdo, orden, grupos, paneles divididos, tamaños ajustables, restaurar sesión y avisos |
-| 4. Biblioteca | Ventanas pequeñas de marcadores, favoritos, historial y servidores: marcadores con carpetas, favoritos con variables, historial, importación de zsh y paleta `⌘K` |
-| 5. SSH y archivos | Servidores, detección, administrador remoto y local, operaciones, transferencias y marca de producción |
-| 6. Respaldo | Exportar e importar favoritos, marcadores y ajustes. Última función de v0.1.0 |
-| 7. Cierre | README, `docs/`, guía para agentes, reglas y skill del proyecto |
+| 2. Terminal ✓ | Sesiones, integración con zsh, buscar, enlaces, pegado seguro y temas Ayu |
+| 3. Pestañas ✓ | Panel izquierdo, orden, grupos, paneles divididos, tamaños ajustables, restaurar sesión y avisos |
+| 4. Biblioteca ✓ | Ventanas pequeñas de marcadores, favoritos, historial y servidores: marcadores con carpetas, favoritos con variables, historial, importación de zsh y paleta `⌘K` |
+| 5. SSH y archivos ✓ | Servidores, detección, administrador remoto y local, operaciones, transferencias y marca de producción |
+| 6. Respaldo ✓ | Exportar e importar favoritos, marcadores y ajustes. Última función de v0.1.0 |
+| 7. Cierre ✓ | README, `docs/`, guía para agentes, reglas y skill del proyecto |
 
 ## Pestañas y ventanas pequeñas
 

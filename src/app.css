@@ -118,7 +118,7 @@ kbd { font: inherit; margin-left: auto; padding-left: 12px; color: var(--muted);
 /* What happened in a terminal. */
 .done { --tone: var(--added); }
 .failed { --tone: var(--danger); }
-.waiting { --tone: var(--accent); }
+.waiting { --tone: var(--accent); --tone-ink: var(--accent-ink); }
 /* Where something that is being dragged would land. */
 .drop-before::before, .drop-after::after { content: ''; position: absolute; left: 4px; right: 4px; z-index: 2; height: 2px; border-radius: 2px; background: var(--accent); }
 .drop-before::before { top: -2px; }

@@ -3,10 +3,10 @@
 **Resultado:** funciona. El administrador de archivos usa la conexión que abrió la terminal,
 con un solo inicio de sesión y sin volver a pedir la contraseña.
 
-La prueba está en [`spikes/ssh-reuse`](../spikes/ssh-reuse/tests/reuse.rs):
+Las pruebas están en `src-tauri/src/connection.rs`, `terminal.rs` y `files.rs`:
 
 ```bash
-cargo test --manifest-path spikes/ssh-reuse/Cargo.toml
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
 Usa el OpenSSH del Mac: un servidor temporal en `127.0.0.1`, un zsh en una pseudoterminal y una
