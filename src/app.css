@@ -99,17 +99,31 @@ button:disabled { opacity: 0.45; }
 h1, h2, h3, h4, p { margin: 0; }
 svg.lucide { flex: none; }
 
-.primary, .danger { font-weight: 600; padding: 5px 12px; }
+.primary, button.danger { font-weight: 600; padding: 5px 12px; }
 .primary, .primary:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
-.danger, .danger:hover:not(:disabled) { background: var(--danger); color: var(--on-danger); }
-.primary:hover:not(:disabled), .danger:hover:not(:disabled) { filter: brightness(1.07); }
+button.danger, button.danger:hover:not(:disabled) { background: var(--danger); color: var(--on-danger); }
+.primary:hover:not(:disabled), button.danger:hover:not(:disabled) { filter: brightness(1.07); }
 .icon { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; color: var(--muted); flex: none; }
 .icon:hover:not(:disabled) { color: var(--ink); }
+.icon[aria-pressed='true'] { background: var(--raised); color: var(--strong); }
+.soft { background: var(--raised); padding: 5px 12px; }
+.soft:hover:not(:disabled) { background: var(--line); }
 .field { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; -webkit-user-select: text; user-select: text; }
 .field::placeholder { color: var(--muted); opacity: 1; }
 .row { display: flex; align-items: center; gap: 6px; }
 .grow { flex: 1; }
 .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+kbd { font: inherit; margin-left: auto; padding-left: 12px; color: var(--muted); white-space: nowrap; }
+.production { flex: none; padding: 0 5px; border-radius: 4px; background: var(--danger); color: var(--on-danger); font-size: 11px; font-weight: 600; line-height: 16px; }
+/* What happened in a terminal. */
+.done { --tone: var(--added); }
+.failed { --tone: var(--danger); }
+.waiting { --tone: var(--accent); }
+/* Where something that is being dragged would land. */
+.drop-before::before, .drop-after::after { content: ''; position: absolute; left: 4px; right: 4px; z-index: 2; height: 2px; border-radius: 2px; background: var(--accent); }
+.drop-before::before { top: -2px; }
+.drop-after::after { bottom: -2px; }
+.drop-inside { outline: 2px solid var(--accent); outline-offset: -2px; }
 .muted { color: var(--muted); }
 .selectable { -webkit-user-select: text; user-select: text; cursor: text; }
 
@@ -117,3 +131,6 @@ svg.lucide { flex: none; }
 ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 6px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
 ::-webkit-scrollbar-corner { background: transparent; }
+
+/* The scrollbar of the terminal, as the others. */
+.xterm .xterm-viewport { background: transparent !important; }

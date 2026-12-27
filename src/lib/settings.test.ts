@@ -7,11 +7,11 @@ test('a first run, or a damaged file, gives the default settings', () => {
 });
 
 test('known values are kept and the rest are replaced', () => {
-  expect(readSettings({ version: 1, language: 'es', theme: 'blue', extra: 1 })).toEqual({ version: 1, language: 'es', theme: 'dark' });
+  expect(readSettings({ version: 1, language: 'es', theme: 'blue', fontSize: 99, notify: false, extra: 1 })).toEqual({ ...defaults, language: 'es', fontSize: 24, notify: false });
 });
 
 test('every text exists in both languages, with the same holes', () => {
-  const holes = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+  const holes = (text: string) => (text.replace(/\{\{.*?\}\}/g, '').match(/\{\w+\}/g) ?? []).sort();
   for (const [key, [en, es]] of Object.entries(messages)) {
     expect(en && es, key).toBeTruthy();
     expect(holes(es), key).toEqual(holes(en));

@@ -1,66 +1,144 @@
 <script lang="ts">
-  import { Settings as Gear, X } from '@lucide/svelte';
-  import { onMount } from 'svelte';
-  import logo from '../src-tauri/icons/icon.svg';
+  import { getCurrentWebview } from '@tauri-apps/api/webview';
+  import { onMount, untrack } from 'svelte';
+  import Dialog from './components/Dialog.svelte';
+  import FilePreview from './components/FilePreview.svelte';
+  import FilesPanel from './components/FilesPanel.svelte';
+  import Footer from './components/Footer.svelte';
+  import Header from './components/Header.svelte';
+  import MenuList from './components/MenuList.svelte';
+  import Palette from './components/Palette.svelte';
+  import Panes from './components/Panes.svelte';
+  import QuickWindow from './components/QuickWindow.svelte';
   import Settings from './components/Settings.svelte';
-  import { api } from './lib/api';
+  import Splitter from './components/Splitter.svelte';
+  import TabsPanel from './components/TabsPanel.svelte';
+  import Toasts from './components/Toasts.svelte';
+  import { api, inApp } from './lib/api';
   import { app } from './lib/app.svelte';
-  import { t } from './lib/i18n.svelte';
+  import { drag } from './lib/drag.svelte';
+  import { files } from './lib/files.svelte';
+  import { clamp } from './lib/settings';
+  import { shortcutOf } from './lib/shortcuts';
+  import { terminals } from './lib/terminals';
+  import { ui } from './lib/ui.svelte';
+  import { joinPath, normalSizes, quote } from './lib/workspace';
   import './app.css';
 
   const systemLight = matchMedia('(prefers-color-scheme: light)');
   let light = $state(systemLight.matches);
+  let windowWidth = $state(innerWidth);
+  let work = $state<HTMLElement>();
+  /** In a small window the files go below the terminal. */
+  const narrow = $derived(windowWidth < 1080);
 
   onMount(() => {
     const onScheme = () => (light = systemLight.matches);
     systemLight.addEventListener('change', onScheme);
-    const menu = api.onMenu((id) => app.menu(id));
-    void app.start();
+    const listeners = [api.onMenu((id) => app.run(id)), api.onTerminal((event) => app.onTerminal(event)), api.onGoToPane((pane) => app.goToPane(pane)), api.onClose(() => app.quit())];
+    if (inApp) listeners.push(getCurrentWebview().onDragDropEvent(({ payload }) => payload.type === 'drop' && dropFiles(payload.paths, payload.position)));
+    app.setFocused(document.hasFocus());
+    void Promise.all(listeners).then(() => app.start());
     return () => {
       systemLight.removeEventListener('change', onScheme);
-      void menu.then((stop) => stop());
+      for (const listener of listeners) void listener.then((stop) => stop());
     };
   });
 
+  /** Files from Finder: a terminal gets their paths, and the file manager a copy. */
+  function dropFiles(paths: string[], position: { x: number; y: number }) {
+    const element = document.elementFromPoint(position.x / devicePixelRatio, position.y / devicePixelRatio);
+    const column = element?.closest<HTMLElement>('[data-files]')?.dataset.files;
+    const pane = element?.closest<HTMLElement>('[data-pane]')?.dataset.pane;
+    const side = column === 'mac' ? files.mac : column ? files.side : null;
+    if (side) {
+      const folder = element?.closest<HTMLElement>('.line[data-drop]')?.dataset.name;
+      void files.receive(paths, { pane: side.pane, folder: folder ? joinPath(side.folder, folder) : side.folder });
+    } else if (pane) {
+      terminals.type(pane, `${paths.map(quote).join(' ')} `, false);
+    }
+  }
+
   $effect(() => {
-    const { theme } = app.settings;
+    const { theme, language, fontSize, safePaste } = app.settings;
     document.documentElement.dataset.theme = theme === 'system' ? (light ? 'light' : 'dark') : theme;
-    document.documentElement.lang = app.settings.language;
+    document.documentElement.lang = language;
+    terminals.setUp(fontSize, safePaste);
+  });
+  $effect(() => {
+    if (app.ready) app.keepSession(app.session);
+  });
+  $effect(() => {
+    api.setBadge(app.noticeCount).catch(() => {});
+  });
+  // The files follow the active terminal.
+  const server = $derived(app.host?.name ?? null);
+  const folder = $derived(app.folderOf(app.pane));
+  $effect(() => {
+    const [open, pane, name, cwd] = [files.open, app.pane, server, folder];
+    if (open && pane) untrack(() => files.follow(pane, name, cwd));
+  });
+  $effect(() => {
+    files.keep(app.tabs.flatMap((tab) => Object.keys(tab.folders)));
   });
 
+  function onkeydown(e: KeyboardEvent) {
+    const id = shortcutOf(e);
+    // In the app, the menu answers the rest.
+    if (!id || (inApp && !id.startsWith('tab-'))) return;
+    e.preventDefault();
+    app.run(id);
+  }
   function oncontextmenu(e: MouseEvent) {
     if (!(e.target as Element).closest('.selectable, input, textarea')) e.preventDefault();
   }
 </script>
 
-<svelte:window {oncontextmenu} />
+<svelte:window bind:innerWidth={windowWidth} {onkeydown} {oncontextmenu} onfocus={() => app.setFocused(true)} onblur={() => app.setFocused(false)} />
 
 <div class="shell">
-  <header data-tauri-drag-region>
-    <h1 class="muted" data-tauri-drag-region>Term vlv</h1>
-    <button class="icon" aria-label={t('settings')} title="{t('settings')} (⌘,)" onclick={() => (app.section = 'general')}><Gear size={16} /></button>
-  </header>
-  <main>
-    <img src={logo} alt="" width="128" height="128" />
-    <p class="tagline">{t('tagline')}</p>
-    <p class="muted">{t('soon')}</p>
-  </main>
-  {#if app.error}
-    <div class="error row" role="alert">
-      <span class="grow selectable">{app.error}</span>
-      <button class="icon" aria-label={t('close')} title={t('close')} onclick={() => (app.error = '')}><X size={15} /></button>
-    </div>
-  {/if}
+  <Header />
+  <div class="body">
+    {#if app.panelShown}
+      <div class="tabs" style:width="{app.sizes.tabs}px"><TabsPanel /></div>
+      <Splitter direction="row" value={app.sizes.tabs} onstart={() => { const { tabs } = app.sizes; return (moved) => app.resize({ tabs: clamp(tabs + moved, 180, 460) }); }} onreset={() => app.resize({ tabs: normalSizes.tabs })} />
+    {/if}
+    <main class={{ narrow }} bind:this={work}>
+      <div class="terminals">{#if app.tab}{#key app.tab.id}<Panes tab={app.tab} />{/key}{/if}</div>
+      {#if files.open && files.side}
+        <Splitter
+          direction={narrow ? 'column' : 'row'}
+          value={app.sizes.files * 100}
+          onstart={() => {
+            const start = app.sizes.files;
+            const size = narrow ? work!.clientHeight : work!.clientWidth;
+            return (moved) => app.resize({ files: clamp(start - moved / size, 0.15, 0.85) });
+          }}
+          onreset={() => app.resize({ files: normalSizes.files })}
+        />
+        <div class="files" style:flex-basis="{app.sizes.files * 100}%"><FilesPanel side={files.side} /></div>
+      {/if}
+    </main>
+    {#if app.popup}<QuickWindow popup={app.popup} left={app.panelShown ? app.sizes.tabs : 0} />{/if}
+  </div>
+  <Footer />
 </div>
 
 {#if app.section}<Settings section={app.section} />{/if}
+{#if files.preview}<FilePreview preview={files.preview} />{/if}
+{#if app.palette}<Palette />{/if}
+{#if ui.question}{#key ui.question}<Dialog question={ui.question} />{/key}{/if}
+{#if ui.menu}<MenuList menu={ui.menu} />{/if}
+<Toasts />
+{#if drag.now}<div class="ghost" style:left="{drag.now.x + 12}px" style:top="{drag.now.y + 8}px">{drag.now.label}</div>{/if}
 
 <style>
-  .shell { display: grid; grid-template-rows: 40px minmax(0, 1fr) auto; height: 100%; }
-  /* The left side is where macOS draws the window buttons. */
-  header { display: flex; align-items: center; justify-content: flex-end; position: relative; padding: 0 8px 0 84px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  h1 { position: absolute; inset: 0 90px; display: grid; place-items: center; font-size: 13px; font-weight: 600; }
-  main { display: grid; align-content: center; justify-items: center; gap: 6px; padding: 24px; text-align: center; }
-  .tagline { margin-top: 10px; font-size: 16px; color: var(--strong); }
-  .error { padding: 6px 8px 6px 14px; border-top: 1px solid var(--line); background: var(--panel); color: var(--danger); }
+  .shell { display: grid; grid-template-rows: 40px minmax(0, 1fr) 28px; height: 100%; }
+  .body { position: relative; display: flex; min-height: 0; }
+  .tabs { flex: none; max-width: 50vw; }
+  main { flex: 1; display: flex; min-height: 0; }
+  .narrow { flex-direction: column; }
+  .terminals { flex: 1; min-height: 0; }
+  .files { flex: none; min-height: 0; overflow: hidden; }
+  .ghost { position: fixed; z-index: 40; max-width: 260px; padding: 3px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; background: var(--raised); border: 1px solid var(--accent); border-radius: 7px; box-shadow: var(--shadow); }
 </style>
