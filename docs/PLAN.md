@@ -3,7 +3,7 @@
 Terminal para macOS con pestañas verticales, marcadores, favoritos, historial y
 administrador de archivos por SSH. Parte de la familia `vlv`.
 
-**Estado:** características aprobadas. Falta aprobar el [demo](demo/index.html) antes de programar.
+**Estado:** etapa 0 terminada. Sigue la etapa 1. Referencia visual: [demo](demo/index.html).
 
 ## Base técnica
 
@@ -19,7 +19,7 @@ Cada etapa termina con pruebas y al menos un commit.
 
 | Etapa | Contenido |
 | --- | --- |
-| 0. Prueba de SSH | Confirmar que el administrador reutiliza la conexión abierta sin pedir otra vez la contraseña |
+| 0. Prueba de SSH ✓ | El administrador reutiliza la conexión abierta sin pedir otra vez la contraseña. Ver [SSH](SSH.md) |
 | 1. Base | Proyecto, logo, tokens, idiomas, menú, `package-app.sh` y Acerca de |
 | 2. Terminal | Sesiones, integración con zsh, buscar, enlaces, pegado seguro y temas Ayu |
 | 3. Pestañas | Panel izquierdo, orden, grupos, paneles divididos, tamaños ajustables, restaurar sesión y avisos |
