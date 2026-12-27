@@ -203,6 +203,12 @@ class Terminals {
   focus(id: string) {
     this.#sessions.get(id)?.terminal.focus();
   }
+  /** What is on screen, also when macOS does not draw the window because it is covered. */
+  text(id: string): string {
+    const buffer = this.#sessions.get(id)?.terminal.buffer.active;
+    if (!buffer) return '';
+    return Array.from({ length: buffer.length - buffer.baseY }, (_, row) => buffer.getLine(buffer.baseY + row)?.translateToString(true) ?? '').join('\n');
+  }
   selection = (id: string) => this.#sessions.get(id)?.terminal.getSelection() ?? '';
   clear = (id: string) => this.#sessions.get(id)?.terminal.clear();
 
