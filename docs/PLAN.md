@@ -1,9 +1,9 @@
-# Term vlv: plan de v0.1.0
+# Term vlv: plan de la primera versión
 
 Terminal para macOS con pestañas verticales, favoritos, historial y
 administrador de archivos por SSH. Parte de la familia `vlv`.
 
-**Estado:** v0.1.0 completa. Referencia visual: [demo](demo/index.html).
+**Estado:** completa. Se publicó como v1.0.0. Referencia visual: [demo](demo/index.html).
 
 ## Base técnica
 
@@ -25,7 +25,7 @@ Cada etapa termina con pruebas y al menos un commit.
 | 3. Pestañas ✓ | Panel izquierdo, orden, grupos, paneles divididos, tamaños ajustables, restaurar sesión y avisos |
 | 4. Biblioteca ✓ | Ventanas pequeñas de favoritos, historial y servidores: grupos, favoritos con variables, historial, importación de zsh y paleta `⌘K` |
 | 5. SSH y archivos ✓ | Servidores, detección, administrador remoto y local, operaciones, transferencias y marca de producción |
-| 6. Respaldo ✓ | Exportar e importar favoritos, grupos y ajustes. Última función de v0.1.0 |
+| 6. Respaldo ✓ | Exportar e importar favoritos, grupos y ajustes. Última función del plan |
 | 7. Cierre ✓ | README, `docs/`, guía para agentes, reglas y skill del proyecto |
 
 ## Pestañas y ventanas pequeñas
@@ -78,7 +78,7 @@ Los marcadores con carpetas de la demo se quitaron después de usar la app: no h
 Un archivo con favoritos, grupos y ajustes. No incluye historial, contraseñas ni llaves.
 Al importar se elige combinar o reemplazar.
 
-## Después de v0.1.0
+## Después de v1.0.0
 
 Ventana rápida, perfiles, bloques, sugerencias, escribir en varias terminales, editar
 archivos remotos, seguir la carpeta del shell remoto, reconectar y túneles.

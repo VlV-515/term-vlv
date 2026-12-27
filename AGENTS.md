@@ -10,7 +10,8 @@ A terminal for macOS with vertical tabs, favorites, history and files over SSH. 
 - `docs/GUIDE.md`: what every feature does. Update it when one changes.
 - `docs/TESTING.md`: run, check and package.
 - `docs/SSH.md`: read it before touching `connection.rs` or `shell/.zshenv`.
-- `docs/PLAN.md`: scope of v0.1.0, and what is left out on purpose.
+- `docs/PLAN.md`: scope of the first version, and what is left out on purpose.
+- `docs/RELEASE.md`: how to publish a version.
 
 ## Rules
 

@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.1.0-E6B450" alt="Version 0.1.0">
+  <img src="https://img.shields.io/badge/version-1.0.0-E6B450" alt="Version 1.0.0">
   <img src="https://img.shields.io/badge/macOS-13%2B-000000?logo=apple&logoColor=white" alt="macOS 13 or later">
   <img src="https://img.shields.io/badge/Rust-Tauri%202-DEA584?logo=rust&logoColor=white" alt="Built with Rust and Tauri 2">
   <img src="https://img.shields.io/badge/Telemetry-None-2D7FF9" alt="No telemetry">
@@ -47,7 +47,15 @@ No account, no telemetry and no cloud. It is your shell, with everything you nee
 
 ## Get Term vlv
 
-You need the Xcode Command Line Tools, Node.js 22 or later, and [Rust](https://rustup.rs).
+For macOS 13 or later on Apple silicon:
+
+1. Download the zip from the [latest release](https://github.com/VlV-515/term-vlv/releases/latest) or from [SourceForge](https://sourceforge.net/projects/term-vlv/files/).
+2. Unzip it and move `Term vlv.app` to `/Applications`.
+3. Open it. The app is signed locally, not notarized by Apple, so macOS blocks the first launch: go to **System Settings > Privacy & Security** and click **Open Anyway**.
+
+### Build it yourself
+
+Also for Intel Macs. You need the Xcode Command Line Tools, Node.js 22 or later, and [Rust](https://rustup.rs).
 
 ```sh
 git clone https://github.com/VlV-515/term-vlv.git
@@ -55,8 +63,6 @@ cd term-vlv
 ./scripts/package-app.sh
 open "dist/Term vlv.app"
 ```
-
-Move it to `/Applications` to keep it. The app is signed locally, not notarized by Apple.
 
 ## Keyboard
 
@@ -82,7 +88,7 @@ Move it to `/Applications` to keep it. The app is signed locally, not notarized 
 - Everything is on your Mac, in `~/Library/Application Support/dev.vlv.termvlv`, readable only by your user.
 - There is no network code apart from the `ssh` you run.
 
-## Limits of this version
+## Known limits
 
 - Notices of ended commands and the detection of servers need zsh, the shell of macOS. Other shells open and work without them.
 - Knowing that a program waits is not always possible. It uses the terminal bell, notifications of the program, and common questions.
@@ -95,8 +101,8 @@ Rust handles shells, SSH, files and data. Svelte draws the interface, and xterm.
 
 - [Guide](docs/GUIDE.md): every feature, in detail
 - [Architecture](docs/ARCHITECTURE.md): where each thing lives, and why
-- [Testing and packaging](docs/TESTING.md)
-- [How SSH is shared](docs/SSH.md) and [the plan of v0.1.0](docs/PLAN.md), in Spanish
+- [Testing and packaging](docs/TESTING.md), and [releases](docs/RELEASE.md)
+- [How SSH is shared](docs/SSH.md) and [the plan of the first version](docs/PLAN.md), in Spanish
 
 ## License
 
