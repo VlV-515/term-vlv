@@ -22,7 +22,8 @@
         "hiddenTitle": true,
         "trafficLightPosition": { "x": 14, "y": 22 },
         "backgroundColor": "#0b0e14",
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "backgroundThrottling": "disabled"
       }
     ],
     "security": {
