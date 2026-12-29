@@ -33,7 +33,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDgyNjM1QzA5MzAyMkE0NTUKUldSVnBDSXdDVnhqZ3JXY2w5M1hhSHNRaHMwYjdWTmc0MzlVZWxheVM5VExab1NRcWREZVBKSmMK",
       "endpoints": ["https://github.com/VlV-515/term-vlv/releases/latest/download/latest.json"],
       "requireSignedVersion": true
     }
