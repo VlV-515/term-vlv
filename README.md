@@ -86,7 +86,13 @@ open "dist/Term vlv.app"
 - Passwords and keys are never read or stored. `ssh` of macOS does the login, with your `~/.ssh/config`.
 - Commands that seem to have a password or a token do not reach the history. No filter is perfect: a space before a command always leaves it out.
 - Everything is on your Mac, in `~/Library/Application Support/dev.vlv.termvlv`, readable only by your user.
-- There is no network code apart from the `ssh` you run.
+- The app connects to two things only: the servers you open with `ssh`, and its own releases on GitHub, to look for [updates](#updates) and download the one you accept. That request has nothing about you, your commands or your servers, though GitHub sees your IP address, like any site. You can turn off the automatic search.
+
+## Updates
+
+On opening, and every 6 hours, the app asks GitHub for the last release. When there is a new one, a button appears at the top. Nothing is downloaded or installed until you choose **Update and restart** in **Settings > Updates**, and only versions signed by the author are accepted. If a command, an `ssh` session or a copy of files is running, it asks before restarting.
+
+You can turn the search off there, and still use **Check now**. Version 1.0.0 does not have this: install the next one by hand. macOS then asks for the permissions of folders one last time, because that version has another signature.
 
 ## Known limits
 

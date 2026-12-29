@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Archive, Info, Keyboard, Minus, Plus, Server, SlidersHorizontal, X } from '@lucide/svelte';
+  import { Archive, CircleArrowUp, Info, Keyboard, Minus, Plus, Server, SlidersHorizontal, X } from '@lucide/svelte';
   import { app, type Section } from '../lib/app.svelte';
   import { t } from '../lib/i18n.svelte';
   import { FONT, LANGUAGES, THEMES } from '../lib/settings';
@@ -7,6 +7,7 @@
   import About from './About.svelte';
   import Modal from './Modal.svelte';
   import Segmented from './Segmented.svelte';
+  import Updates from './Updates.svelte';
 
   let { section }: { section: Section } = $props();
 
@@ -15,6 +16,7 @@
     { id: 'shortcuts', icon: Keyboard },
     { id: 'servers', icon: Server },
     { id: 'backup', icon: Archive },
+    { id: 'updates', icon: CircleArrowUp },
     { id: 'about', icon: Info },
   ] as const;
   const FLAGS = { en: '🇺🇸 English', es: '🇲🇽 Español' };
@@ -24,6 +26,7 @@
     { id: 'safePaste', note: 'safePasteNote' },
   ] as const;
   const close = () => {
+    if (app.ending) return;
     app.section = null;
     app.focusTerminal();
   };
@@ -74,6 +77,8 @@
       {:else if section === 'backup'}
         <div class="option"><span>{t('exportTitle')}<small>{t('exportNote')}</small></span><button class="primary" onclick={() => app.exportBackup()}>{t('exportTitle')}…</button></div>
         <div class="option"><span>{t('importTitle')}<small>{t('importNote')}</small></span><button class="soft" onclick={() => app.importBackup()}>{t('importTitle')}…</button></div>
+      {:else if section === 'updates'}
+        <Updates />
       {:else}
         <About />
       {/if}

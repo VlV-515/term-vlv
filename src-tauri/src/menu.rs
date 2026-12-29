@@ -13,6 +13,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, spanish: bool) -> tauri::Result<Men
 
     let main = SubmenuBuilder::new(app, NAME)
         .item(&item("about", "About Term vlv", "Acerca de Term vlv", "")?)
+        .item(&item("check-update", "Check for updates…", "Buscar actualizaciones…", "")?)
         .separator()
         .item(&item("settings", "Settings", "Ajustes", "Cmd+,")?)
         .separator()

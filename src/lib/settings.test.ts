@@ -7,7 +7,7 @@ test('a first run, or a damaged file, gives the default settings', () => {
 });
 
 test('known values are kept and the rest are replaced', () => {
-  expect(readSettings({ version: 1, language: 'es', theme: 'blue', fontSize: 99, notify: false, extra: 1 })).toEqual({ ...defaults, language: 'es', fontSize: 24, notify: false });
+  expect(readSettings({ version: 1, language: 'es', theme: 'blue', fontSize: 99, notify: false, autoUpdate: false, extra: 1 })).toEqual({ ...defaults, language: 'es', fontSize: 24, notify: false, autoUpdate: false });
 });
 
 test('every text exists in both languages, with the same holes', () => {

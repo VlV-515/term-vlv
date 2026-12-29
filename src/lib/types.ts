@@ -80,6 +80,12 @@ export interface Outcome {
   names: string[];
   skipped: number;
 }
+/** A version newer than this one. */
+export interface Release {
+  version: string;
+  /** Markdown. */
+  notes: string;
+}
 export interface AppError {
   code: string;
   detail: string;

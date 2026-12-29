@@ -319,6 +319,24 @@
       await until('the Mac', () => files.side.server === null && files.side.folder && !files.side.loading);
       files.open = false;
     });
+    await check('a restart asks about what is running, and can be cancelled', async () => {
+      equal(await api.checkUpdate().catch((error) => error.code), 'update_off');
+      await idle();
+      run('sleep 30');
+      await until('the command', () => app.status[app.pane].command);
+      let ended = 0;
+      const cancelled = app.leave('restart', async () => void ended++);
+      equal((await answer(null)).danger, true);
+      await cancelled;
+      equal([ended, app.ending], [0, false]);
+      // The update could not be installed: everything goes on.
+      const broken = app.leave('restart', () => Promise.reject({ code: 'update', detail: '' })).catch((error) => error.code);
+      await answer({});
+      equal([await broken, app.ending], ['update', false]);
+      equal((await api.busyTerminals()).includes(app.pane), true);
+      await api.writeTerminal(app.pane, '\x03');
+      await idle();
+    });
     await check('library and settings are saved', async () => {
       const group = app.addGroup('Project', 'green');
       app.toGroup(app.activeId, group);

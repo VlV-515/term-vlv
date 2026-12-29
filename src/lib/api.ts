@@ -3,7 +3,7 @@ import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import type { AppError, Document, HistoryEntry, HistoryQuery, Listing, Outcome, Place, Preview, Progress, Server, TerminalEvent } from './types';
+import type { AppError, Document, HistoryEntry, HistoryQuery, Listing, Outcome, Place, Preview, Progress, Release, Server, TerminalEvent } from './types';
 
 export interface Api {
   /** `null` the first time. */
@@ -57,6 +57,13 @@ export interface Api {
   /** False when the person cancels. */
   exportBackup(value: unknown, name: string): Promise<boolean>;
   importBackup(): Promise<unknown>;
+
+  /** `null` when this is the newest. */
+  checkUpdate(): Promise<Release | null>;
+  /** Downloads the version found and verifies its signature. */
+  downloadUpdate(version: string, progress: (percent: number) => void): Promise<void>;
+  /** Replaces the app with what was downloaded, and restarts it. */
+  installUpdate(): Promise<void>;
 
   onMenu(run: (id: string) => void): Promise<UnlistenFn>;
   onTerminal(run: (event: TerminalEvent) => void): Promise<UnlistenFn>;
@@ -117,6 +124,10 @@ const native: Api = {
 
   exportBackup: (value, name) => invoke('export_backup', { value, name }),
   importBackup: () => invoke('import_backup'),
+
+  checkUpdate: () => invoke('update_check'),
+  downloadUpdate: (version, progress) => invoke('update_download', { version, progress: new Channel<number>(progress) }),
+  installUpdate: () => invoke('update_install'),
 
   onMenu: (run) => listen<string>('menu', (event) => run(event.payload)),
   onTerminal: (run) => listen<TerminalEvent>('terminal', (event) => run(event.payload)),

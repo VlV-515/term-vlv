@@ -22,6 +22,7 @@
   import { shortcutOf } from './lib/shortcuts';
   import { terminals } from './lib/terminals';
   import { ui } from './lib/ui.svelte';
+  import { updates } from './lib/updates.svelte';
   import { hostKey, joinPath, normalSizes, quote } from './lib/workspace';
   import './app.css';
 
@@ -71,6 +72,12 @@
   });
   $effect(() => {
     api.setBadge(app.noticeCount).catch(() => {});
+  });
+  $effect(() => {
+    if (!app.ready || !app.settings.autoUpdate) return;
+    untrack(() => updates.tick());
+    const timer = setInterval(() => updates.tick(), 5 * 60_000);
+    return () => clearInterval(timer);
   });
   // The files follow the active terminal.
   const server = $derived(app.host && hostKey(app.host));

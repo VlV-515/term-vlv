@@ -11,7 +11,7 @@ import { errorText, ui, type MenuItem } from './ui.svelte';
 import * as work from './workspace';
 import type { Direction, Group, Session, Sizes, Tab } from './workspace';
 
-export type Section = 'general' | 'shortcuts' | 'servers' | 'backup' | 'about';
+export type Section = 'general' | 'shortcuts' | 'servers' | 'backup' | 'updates' | 'about';
 export type Popup = 'favorites' | 'history' | 'servers';
 export interface Notice {
   kind: 'done' | 'failed' | 'waiting';
@@ -54,6 +54,9 @@ class App {
   /** Opens something of this Mac in the file manager. */
   openPath: (path: string) => void = () => {};
   toggleFiles = () => {};
+  checkUpdate: () => unknown = () => {};
+  /** The person already agreed to quit or restart. */
+  ending = $state(false);
   /** Closes what the file manager has on top. True if there was something. */
   closePreview = () => false;
 
@@ -73,7 +76,7 @@ class App {
   /** Files that could not be read. Saving would replace what they still have. */
   #unread = new Set<Document>();
   #sessionTimer: ReturnType<typeof setTimeout> | undefined;
-  #quitting = false;
+  #leaving = false;
 
   async start() {
     const read = (name: Document) =>
@@ -560,7 +563,8 @@ class App {
     if (!answer) return;
     if (answer.other) {
       this.changeLibrary(library);
-      if (from.settings) this.change(readSettings(from.settings));
+      // What an older backup does not know stays as it is.
+      if (from.settings) this.change(readSettings({ ...this.settings, ...record(from.settings) }));
     } else {
       this.changeLibrary(combine(this.library, library));
     }
@@ -595,26 +599,39 @@ class App {
     else if (this.popup) this.toggle(this.popup);
     else void this.closePane();
   }
-  async quit() {
-    if (this.#quitting) return;
-    this.#quitting = true;
-    const busy = await api.busyTerminals().catch(() => [] as string[]);
-    if (busy.length || this.transfers()) {
-      const commands = busy.map((pane) => this.status[pane]?.command ?? '…').join(', ');
-      const text = [commands && t('runningBody', { commands }), this.transfers() ? t('quitTransfers') : ''].filter(Boolean).join(' ');
-      if (!(await ui.ask({ title: t('quitTitle'), text, action: t('quit'), danger: true }))) {
-        this.#quitting = false;
-        return;
+  quit() {
+    return this.leave('quit', () => api.quit()).catch(ui.fail);
+  }
+  /** Asks about what is running, saves the session, and ends the app. Nothing can start or
+   * close while `end` works; if it fails, everything stays as it was. */
+  async leave(how: 'quit' | 'restart', end: () => Promise<void>) {
+    if (this.#leaving) return;
+    this.#leaving = true;
+    try {
+      const busy = await api.busyTerminals().catch(() => [] as string[]);
+      if (busy.length || this.transfers()) {
+        const commands = busy.map((pane) => this.status[pane]?.command ?? '…').join(', ');
+        const text = [commands && t('runningBody', { commands }), this.transfers() ? t('quitTransfers') : ''].filter(Boolean).join(' ');
+        if (!(await ui.ask({ title: t(how === 'quit' ? 'quitTitle' : 'restartTitle'), text, action: t(how), danger: true }))) {
+          this.#leaving = false;
+          return;
+        }
       }
+      this.ending = true;
+      clearTimeout(this.#sessionTimer);
+      this.#save('session', this.session);
+      await this.#saving;
+      await end();
+    } catch (error) {
+      this.#leaving = false;
+      this.ending = false;
+      throw error;
     }
-    clearTimeout(this.#sessionTimer);
-    this.#save('session', this.session);
-    await this.#saving;
-    await api.quit();
   }
 
   /** Runs an action of the menu, a shortcut or the palette. */
   run(id: string) {
+    if (this.ending) return;
     // A question has to be answered first.
     if (ui.question && id !== 'close' && id !== 'quit') return;
     const popup = POPUPS.find((name) => name === id);
@@ -623,6 +640,10 @@ class App {
     const actions: Record<string, () => unknown> = {
       about: () => (this.section = 'about'),
       settings: () => (this.section = 'general'),
+      'check-update': () => {
+        this.section = 'updates';
+        this.checkUpdate();
+      },
       quit: () => this.quit(),
       'new-tab': () => this.newTab(),
       'split-right': () => this.split('row'),

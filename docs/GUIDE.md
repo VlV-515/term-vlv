@@ -71,6 +71,14 @@ Servers have groups too, separate from those of favorites. **Open all in a tab g
 - In your Mac, deleting sends to the Trash. **In a server it cannot be undone.**
 - A copy between two servers goes through your Mac.
 
+## Updates
+
+The app looks for a new version on opening and every 6 hours. When there is one, a button appears at the top, which opens **Settings > Updates** with its notes. **Update and restart** downloads it, checks its signature and installs it.
+
+- Restarting ends the terminals, the `ssh` sessions and the copies of files. If something is running it asks first, and cancelling leaves the new version ready for later. Tabs, folders and panes come back.
+- If you close Settings during the download, it does not restart until you ask again.
+- **Check now** looks at any time, also with the automatic search off. The menu **Term vlv > Check for updates…** does the same.
+
 ## Backup
 
 **Settings > Backup** saves favorites, groups, production marks and settings in one JSON file. It has no servers, history, passwords or keys. Its commands and paths are readable, so do not keep secrets in them.

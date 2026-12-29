@@ -6,6 +6,8 @@ npm run dev        # the interface in a browser, with sample data
 npm run app        # the real app, in development
 ```
 
+In the browser, `?update` pretends that there is a new version, and `?update=fail` that its download fails.
+
 ## Checks
 
 ```sh
@@ -30,6 +32,7 @@ Nothing of this is covered by the tests:
 - Clicking a notification, and the number in the Dock.
 - A real drop from Finder. The test only sends its event.
 - With the window covered, macOS does not draw it: the test then skips the keyboard and says so.
+- Installing an update. Only a packaged app with a key looks for them.
 - A server with a second factor, `ProxyJump` or a slow network.
 
 ## Package

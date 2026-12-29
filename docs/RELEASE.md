@@ -5,16 +5,35 @@ GitHub Releases is the main source. SourceForge is a copy.
 1. Set the version in `package.json` (`npm version X.Y.Z --no-git-tag-version`) and `src-tauri/Cargo.toml`, and in the badge of the README.
 2. Write `.github/release-notes/vX.Y.Z.md`.
 3. Run the checks in [TESTING.md](TESTING.md), then `./scripts/package-release.sh`. It leaves the zip and its checksum in `dist/`, for the processor of the Mac that builds it.
-4. Commit, then publish in GitHub:
+4. Sign the update for the apps already installed: `./scripts/package-update.sh`. It asks for the password of the [key](#key-for-updates), refuses an app without a certificate, and leaves the `.app.tar.gz` and `latest.json` in `dist/`. The app shows the notes up to `## Requirements`, `## Updating` or `## Install`.
+5. Commit, then publish in GitHub:
 
    ```sh
    git tag -a vX.Y.Z -m "vX.Y.Z"
    git push origin master vX.Y.Z
    gh release create vX.Y.Z dist/Term-vlv-X.Y.Z-macos-arm64-unsigned.zip* \
+     dist/Term-vlv-X.Y.Z-macos-arm64.app.tar.gz dist/latest.json \
      --title "Term vlv vX.Y.Z" --notes-file .github/release-notes/vX.Y.Z.md
    ```
 
-5. In SourceForge, open **Files**, add the folder `vX.Y.Z`, and upload the same zip and checksum, with the release notes as `readme.md`. Mark the zip as the default download for macOS.
+   Installed apps read `latest.json` from the release marked as latest, so a release without it leaves them without updates. Drafts and prereleases are not offered.
+
+6. In SourceForge, open **Files**, add the folder `vX.Y.Z`, and upload the same zip and checksum, with the release notes as `readme.md`. Mark the zip as the default download for macOS.
+
+## Key for updates
+
+Create it once, outside the repository, with a password:
+
+```sh
+mkdir -p ~/.tauri
+npx tauri signer generate -w ~/.tauri/term-vlv.key
+```
+
+Copy the content of `~/.tauri/term-vlv.key.pub` to `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`. That half is public. While it is empty, the app does not look for updates.
+
+**Keep a copy of `term-vlv.key` and its password outside this Mac, and never publish them.** Without them no installed app can be updated again, and anyone who has them can sign updates. The first version with a key is installed by hand; the next ones arrive on their own.
+
+To use another file, set `TAURI_SIGNING_PRIVATE_KEY_PATH`.
 
 ## Signing
 

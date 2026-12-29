@@ -17,9 +17,11 @@ export interface Settings {
   notify: boolean;
   /** Asks before pasting several lines or `sudo`. */
   safePaste: boolean;
+  /** Looks for new versions on opening and every six hours. */
+  autoUpdate: boolean;
 }
 
-export const defaults: Settings = { version: 1, language: 'en', theme: 'dark', fontSize: FONT.normal, restore: true, notify: true, safePaste: true };
+export const defaults: Settings = { version: 1, language: 'en', theme: 'dark', fontSize: FONT.normal, restore: true, notify: true, safePaste: true, autoUpdate: true };
 
 export const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 export const record = (value: unknown) => (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
@@ -28,7 +30,7 @@ export const record = (value: unknown) => (typeof value === 'object' && value !=
 export function readSettings(saved: unknown): Settings {
   const from = record(saved);
   const pick = <T>(values: readonly T[], value: unknown, fallback: T) => (values.includes(value as T) ? (value as T) : fallback);
-  const flag = (key: 'restore' | 'notify' | 'safePaste') => (typeof from[key] === 'boolean' ? from[key] : defaults[key]);
+  const flag = (key: 'restore' | 'notify' | 'safePaste' | 'autoUpdate') => (typeof from[key] === 'boolean' ? from[key] : defaults[key]);
   return {
     version: 1,
     language: pick(LANGUAGES, from.language, defaults.language),
@@ -37,5 +39,6 @@ export function readSettings(saved: unknown): Settings {
     restore: flag('restore'),
     notify: flag('notify'),
     safePaste: flag('safePaste'),
+    autoUpdate: flag('autoUpdate'),
   };
 }

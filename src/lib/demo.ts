@@ -45,6 +45,7 @@ const shells = new Map<string, Shell>();
 const trees = new Map<string, Node>();
 const listeners = new Set<(event: TerminalEvent) => void>();
 const stopped = new Set<string>();
+const update = new URLSearchParams(location.search).get('update');
 const saved: Record<string, unknown> = {
   library: {
     version: 1,
@@ -304,6 +305,20 @@ export const demo: Api = {
 
   exportBackup: async (value) => (sessionStorage.setItem('term-vlv-backup', JSON.stringify(value)), true),
   importBackup: async () => JSON.parse(sessionStorage.getItem('term-vlv-backup') ?? 'null'),
+
+  // `?update` pretends that there is a new version, and `?update=fail` that its download fails.
+  async checkUpdate() {
+    await pause(600);
+    return update === null ? null : { version: '9.0.0', notes: '## New\n\n- **Fictional feature:** only to see this window.' };
+  },
+  async downloadUpdate(_version, progress) {
+    for (let percent = 0; percent <= 100; percent += 5) {
+      if (update === 'fail' && percent > 50) throw { code: 'update_network', detail: 'Download request failed with status: 503' };
+      progress(percent);
+      await pause(80);
+    }
+  },
+  installUpdate: () => pause(1500).then(() => location.reload()),
 
   onMenu: async () => () => {},
   onTerminal: async (run) => (listeners.add(run), () => listeners.delete(run)),

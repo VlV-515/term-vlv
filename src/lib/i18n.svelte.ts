@@ -72,6 +72,8 @@ export const messages = {
   quitTitle: ['Quit Term vlv?', '¿Salir de Term vlv?'],
   quitTransfers: ['Files are still being copied.', 'Todavía se están copiando archivos.'],
   quit: ['Quit', 'Salir'],
+  restartTitle: ['Restart Term vlv?', '¿Reiniciar Term vlv?'],
+  restart: ['Restart', 'Reiniciar'],
 
   // Groups of favorites and servers
   folder: ['Folder', 'Carpeta'],
@@ -179,6 +181,7 @@ export const messages = {
   'section.shortcuts': ['Shortcuts', 'Atajos'],
   'section.servers': ['Servers', 'Servidores'],
   'section.backup': ['Backup', 'Respaldo'],
+  'section.updates': ['Updates', 'Actualizaciones'],
   'section.about': ['About', 'Acerca de'],
   language: ['Language', 'Idioma'],
   theme: ['Theme', 'Tema'],
@@ -205,6 +208,20 @@ export const messages = {
   importCount: ['Favorites: {favorites}. Groups: {groups}.', 'Favoritos: {favorites}. Grupos: {groups}.'],
   importReplace: ['Replacing deletes your current favorites and groups, and changes your settings.', 'Reemplazar elimina tus favoritos y grupos actuales, y cambia tus ajustes.'],
   importDone: ['Backup imported', 'Respaldo importado'],
+  autoUpdate: ['Look for updates', 'Buscar actualizaciones'],
+  autoUpdateNote: [
+    'On opening the app and every 6 hours. It asks GitHub for the last release, sends nothing of yours, and installs nothing on its own.',
+    'Al abrir la app y cada 6 horas. Consulta en GitHub la última versión, no envía nada tuyo y no instala nada por su cuenta.',
+  ],
+  updateCheck: ['Check now', 'Buscar ahora'],
+  updateChecking: ['Checking…', 'Buscando…'],
+  updateNone: ['You have the latest version.', 'Tienes la versión más reciente.'],
+  updateTo: ['Update to {version}', 'Actualizar a {version}'],
+  updateTitle: ['Term vlv {version} is available', 'Term vlv {version} está disponible'],
+  updateDownloading: ['Downloading: {percent}%', 'Descargando: {percent}%'],
+  updateInstalling: ['Installing…', 'Instalando…'],
+  updateRestart: ['The app restarts and its terminals end. If something is running, it asks first.', 'La app se reinicia y sus terminales terminan. Si hay algo en ejecución, pregunta antes.'],
+  updateNow: ['Update and restart', 'Actualizar y reiniciar'],
   tagline: ['Your tabs, your servers, your files. One window.', 'Tus pestañas, tus servidores, tus archivos. Una ventana.'],
   version: ['Version {version}', 'Versión {version}'],
   profile: ['GitHub profile', 'Perfil de GitHub'],
@@ -231,6 +248,10 @@ export const messages = {
   'error.bad_user': ['That user is not valid', 'Ese usuario no es válido'],
   'error.bad_port': ['The port goes from 1 to 65535', 'El puerto va de 1 a 65535'],
   'error.bad_key': ['Write only the path of the key', 'Escribe solo la ruta de la llave'],
+  'error.update_off': ['This build does not update itself. Download new versions from GitHub.', 'Esta compilación no se actualiza sola. Descarga las versiones nuevas desde GitHub.'],
+  'error.update_network': ['The update could not be read from GitHub', 'No se pudo consultar la actualización en GitHub'],
+  'error.update_signature': ['The update does not have a valid signature from the author, so it was not installed', 'La actualización no tiene una firma válida del autor, así que no se instaló'],
+  'error.update': ['The update could not be installed', 'No se pudo instalar la actualización'],
   'error.unknown': ['Something went wrong', 'Algo salió mal'],
 } satisfies Record<string, [string, string]>;
 

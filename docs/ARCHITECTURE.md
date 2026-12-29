@@ -21,6 +21,7 @@ ssh ── socket ── connection.rs ── files.rs ── files.svelte.ts �
 | `servers.rs` | Servers of `~/.ssh/config`, and those made in the app |
 | `store.rs` | `settings`, `session` and `library`, written atomically |
 | `commands.rs` | What the interface can call. Thin |
+| `update.rs` | New versions: looks for them, downloads, verifies and installs. The only network code apart from `ssh` |
 | `menu.rs` | Native menu, in both languages |
 | `../shell/.zshenv` | Integration with zsh |
 
@@ -30,9 +31,10 @@ ssh ── socket ── connection.rs ── files.rs ── files.svelte.ts �
 | --- | --- |
 | `lib/app.svelte.ts` | State of the window and every action |
 | `lib/files.svelte.ts` | State of the file manager |
+| `lib/updates.svelte.ts` | State of the update: when to look, and what the person accepted |
 | `lib/terminals.ts` | xterm.js instances, which outlive the components |
 | `lib/ui.svelte.ts` | Questions, menus and messages |
-| `lib/workspace.ts`, `library.ts`, `file-list.ts`, `paste.ts` | Pure logic, with tests |
+| `lib/workspace.ts`, `library.ts`, `file-list.ts`, `paste.ts`, `update.ts` | Pure logic, with tests |
 | `lib/api.ts` | The only door to Rust |
 | `lib/demo.ts` | Sample data for a browser. Not in the release build |
 | `lib/i18n.svelte.ts` | Every text, in English and Spanish |
@@ -50,6 +52,8 @@ ssh ── socket ── connection.rs ── files.rs ── files.svelte.ts �
 - **Restored tabs start when they are visited.** Opening the app does not start twenty shells or ask for five passwords.
 - **Transfers use a temporary name.** The final name appears only when the copy is complete.
 - **Saved files that cannot be read are set aside**, never overwritten.
+- **Updates come from GitHub Releases, signed.** A package must have the signature of the key in `tauri.conf.json`, for the version it announces. Nothing is downloaded without a click, and restarting asks the same as quitting.
+- **The app is signed with a certificate of its own**, so updates keep the permissions of macOS. See [RELEASE.md](RELEASE.md#signing).
 - **Dragging uses the pointer, not the drag of the browser**, because the window needs the native one to receive files from Finder.
 
 ## Saved data

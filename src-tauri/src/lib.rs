@@ -12,6 +12,7 @@ mod store;
 mod terminal;
 #[cfg(test)]
 mod testing;
+mod update;
 
 use files::Files;
 use history::{Entry, History};
@@ -23,6 +24,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             // Lets a test run use its own data instead of the user's.
             let dir = match std::env::var_os("TERM_VLV_DATA_DIR") {
@@ -34,6 +36,7 @@ pub fn run() {
             app.manage(store);
             app.manage(History::new(&dir));
             app.manage(Files::default());
+            app.manage(update::Pending::default());
             let handle = app.handle().clone();
             app.manage(Terminals::new(Setup::new(&dir)?, move |event| {
                 remember(&handle.state::<History>(), &event);
@@ -85,6 +88,9 @@ pub fn run() {
             commands::export_backup,
             commands::import_backup,
             menu::set_menu_language,
+            update::update_check,
+            update::update_download,
+            update::update_install,
             #[cfg(debug_assertions)]
             press_key,
         ])
