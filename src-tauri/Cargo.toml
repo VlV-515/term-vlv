@@ -1,6 +1,6 @@
 [package]
 name = "term-vlv"
-version = "1.0.0"
+version = "1.1.0"
 description = "Terminal for macOS with vertical tabs and files over SSH"
 authors = ["VlV"]
 license = "MIT"
