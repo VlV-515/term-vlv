@@ -39,4 +39,4 @@ Nothing of this is covered by the tests:
 open "dist/Term vlv.app"
 ```
 
-It is signed locally. With an Apple developer account, set `CODESIGN_IDENTITY`. `./scripts/generate-icons.sh` creates the icons again from `src-tauri/icons/icon.svg`.
+It is signed with the certificate of `./scripts/local-certificate.sh`, if this Mac has it. See [RELEASE.md](RELEASE.md#signing). `./scripts/generate-icons.sh` creates the icons again from `src-tauri/icons/icon.svg`.
